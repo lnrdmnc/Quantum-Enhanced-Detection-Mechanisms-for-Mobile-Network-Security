@@ -1,0 +1,34 @@
+\chapter{Introduzione}\label{cap:introduzione}
+
+\todo{cappello del capitolo}
+% Suggerimento per il cappello: due o tre frasi su perché ti sei occupato di
+% questo tema (sicurezza wireless e quantum machine learning) e su cosa trova
+% il lettore in questo capitolo (contesto, domanda di ricerca, contributi).
+
+\section{Contesto}
+Molti servizi oggi dipendono dalle reti wireless, dalla telefonia mobile di quinta generazione alle reti Wi-Fi di aziende e impianti industriali. Il mezzo di trasmissione però è condiviso e accessibile a chiunque, e una rete può essere attaccata senza violare alcun protocollo crittografico. Basta un dispositivo che trasmetta energia a radiofrequenza sui canali usati dalla rete per renderla inutilizzabile. Questo tipo di attacco si chiama \emph{jamming}, e per difendersi bisogna prima di tutto accorgersene, possibilmente senza far scattare troppi falsi allarmi (capitoli~\ref{cap:wireless} e~\ref{cap:attacchi}).
+
+Negli stessi anni il quantum machine learning ha proposto di usare circuiti quantistici variazionali come rilevatori di anomalie. Il lavoro da cui parte questa tesi~\cite{baggiano2025mobisec} usa la Variational Quantum Simulation (VQS) per distinguere segnali benigni e malevoli. A partire dalle statistiche di ciascuna classe costruisce delle Hamiltoniane di Ising e usa la differenza di energia tra le due come punteggio di anomalia. Come succede spesso in questo settore, gli esperimenti sono stati fatti su dati sintetici.
+
+\section{Domanda di ricerca}
+La domanda da cui è partita la tesi è questa:
+\begin{quote}
+\emph{I rilevatori quantistici proposti per la sicurezza delle reti wireless funzionano su misure RF reali, se valutati tenendo sotto controllo i falsi allarmi? E come si comportano rispetto a modelli classici di complessità simile?}
+\end{quote}
+Per rispondere servivano tre cose che nel lavoro di partenza non c'erano: dati reali, un modo di valutare i modelli che non ne gonfi le prestazioni e un confronto alla pari con modelli classici.
+
+\section{Contributi}
+Il lavoro svolto si può riassumere in cinque punti.
+\begin{enumerate}
+  \item \textbf{Revisione dell'implementazione di partenza.} Nei nove notebook originali ci sono errori che cambiano i risultati, tra cui un segno sbagliato nell'aggiornamento della VQS, e i dati sintetici si separano con una sola soglia (capitolo~\ref{cap:implementazione} e appendice~\ref{app:errori}).
+  \item \textbf{Una pipeline di valutazione riproducibile}, chiamata \texttt{qdetect}, con divisione dei dati per file, soglie conformi, limite superiore certificato sul falso allarme e test di DeLong. È stata usata sui file originali dei dataset pubblici di jamming (capitolo~\ref{cap:implementazione}).
+  \item \textbf{Quattro problemi di valutazione individuati e misurati.} Sono la memorizzazione dovuta alla divisione per riga, finestre di osservazione che non contengono il canale disturbato, differenze tra sessioni di registrazione che i modelli imparano al posto del jamming e soglie che smettono di funzionare passando dalla camera schermata a un ambiente reale (capitolo~\ref{cap:risultati}).
+  \item \textbf{Un caso di jamming effettivamente difficile} (\SI{5}{GHz}, \SI{0}{dBm} a \SI{60}{cm}), su cui modelli classici e quantistici sono stati confrontati con lo stesso rischio e lo stesso numero di osservazioni (capitolo~\ref{cap:risultati}).
+  \item \textbf{Il collegamento con l'analisi matematica del relatore} su quando il calcolo quantistico può essere vantaggioso. L'analisi spiega i risultati della tesi e indica come direzione il \emph{quantum sensing}, cioè l'uso di risorse quantistiche durante l'acquisizione del segnale (capitolo~\ref{cap:relatore}).
+\end{enumerate}
+
+\section{Risultato principale}
+Sui dati reali, valutati con attenzione, i modelli quantistici simulati non battono quelli classici. Nel caso più difficile la Random Forest arriva a un AUROC di \num{0.979}, mentre il miglior modello quantistico, un kernel a 7 qubit, si ferma a \num{0.874}. Il risultato è in linea con un principio generale. Una volta che il segnale è stato misurato e digitalizzato, nessuna elaborazione, quantistica o classica, può tirare fuori informazione che la misura non contiene. Se un vantaggio esiste, va cercato nel momento in cui il segnale viene acquisito, come mostrano i lavori del relatore~\cite{qspectra2026,qresonance2026}.
+
+\section{Struttura della tesi}
+Il capitolo~\ref{cap:wireless} presenta le comunicazioni wireless e i loro punti deboli al livello fisico. Il capitolo~\ref{cap:attacchi} descrive gli attacchi considerati e gli studi sul loro rilevamento. Il capitolo~\ref{cap:fondamenti} richiama le nozioni di quantum computing e quantum machine learning usate nel resto della tesi. Il capitolo~\ref{cap:implementazione} racconta l'implementazione, dalla revisione del lavoro di partenza alla pipeline sui dati reali, e il capitolo~\ref{cap:risultati} ne presenta i risultati. Il capitolo~\ref{cap:relatore} riassume il modello matematico del relatore e il capitolo~\ref{cap:conclusioni} discute i limiti del lavoro e i possibili sviluppi. In appendice si trovano gli errori trovati nel codice originale e le indicazioni per ripetere gli esperimenti.

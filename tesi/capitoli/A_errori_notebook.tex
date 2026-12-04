@@ -1,0 +1,24 @@
+\chapter{Errori nell'implementazione di partenza}\label{app:errori}
+
+\todo{cappello dell'appendice}
+% Suggerimento per il cappello: l'elenco riguarda i nove notebook del
+% repository originale (branch main), letti insieme agli output salvati.
+
+\section{Errori che cambiano i risultati}
+\begin{enumerate}
+  \item \textbf{Segno dell'aggiornamento VQS.} Nella funzione \texttt{vqs\_step} si calcola il gradiente dell'energia e si aggiorna $\theta\leftarrow\theta+\Delta t\,M^{-1}\nabla E$, salendo lungo il gradiente. Per questo l'energia del caso benigno cresce durante l'evoluzione e serve una correzione del segno del punteggio. Nel notebook \texttt{VQS\_Mobile\_Security} invece il segno è giusto ($-\tfrac12\nabla E$).
+  \item \textbf{AUROC vicine a zero.} Valori come \num{0.031} o \num{0.0}, interpretati come fallimenti, sono separazioni quasi perfette con il segno invertito, pari a \num{0.969} e \num{1.0}. Il segno del punteggio va deciso sul training.
+  \item \textbf{Mixer del QAOA.} In \texttt{qaoa\_block} il mixer è indentato fuori dal ciclo sugli strati, quindi viene applicato una sola volta, con l'ultimo valore di $\beta$.
+  \item \textbf{Risolutore one-hot.} Il confronto con l'energia migliore sta fuori dal ciclo sulle classi, e la predizione è sempre l'ultima classe. Da qui l'accuratezza di \num{0.5}.
+  \item \textbf{Esperimento RACH senza risolutore.} Quando manca la libreria per l'annealing, il codice di riserva fissa radice e ritardo a zero, e accuratezza ed errore di calibrazione restano costanti. Inoltre una cella usa una variabile definita nella cella successiva, segno che il notebook è stato eseguito fuori ordine.
+  \item \textbf{Decision stump.} Un \texttt{import numpy as np} sostituisce la versione di NumPy di PennyLane, i parametri non risultano addestrabili (lo conferma l'avviso \emph{no trainable parameters}) e l'unica cosa che si adatta è la soglia.
+  \item \textbf{Ritardo nel QUBO.} Nella matrice dei costi la variabile del ritardo non viene mai usata, e tutti i ritardi hanno lo stesso costo.
+  \item \textbf{Riconoscimento della radice Zadoff-Chu.} Le feature dei positivi sono calcolate sempre rispetto alla radice vera e non contengono informazione su quale radice sia. L'accuratezza di $1/3$ è quella del caso.
+  \item \textbf{Aliasing.} Con una frequenza di campionamento di \SI{30}{kHz} una portante a \SI{18}{kHz} supera la frequenza di Nyquist e ricompare a \SI{12}{kHz}.
+\end{enumerate}
+
+\section{Problemi dei dati sintetici e della valutazione}
+Nello scenario PSD le portanti sono deterministiche e il rumore ha ampiezza \num{0.05}, quindi una soglia su una sola feature basta a separare le classi. Nello scenario RACH positivi e negativi hanno ritardi diversi (da 9 a 15 campioni contro 40 fino a 120) e rapporti segnale/rumore diversi (\num{12} contro \SI{8}{dB}), e i positivi sono soltanto 7. Lo stesso insieme di dati serve a costruire le Hamiltoniane, ad addestrare i parametri e a valutare il modello. I coefficienti delle Hamiltoniane sono covarianze dell'ordine di $10^{-4}$, per cui energie e gradienti sono praticamente nulli e la separazione tra le classi viene dalla codifica, non dall'addestramento. Infine il ``quantum sensing'' emulato consiste nell'abbassare il rumore di \SI{6}{dB}, cosa che migliora qualsiasi rilevatore e non rappresenta un modello fisico di sensore quantistico.
+
+\section{Modelli sul server}
+Nella cartella del server con i confronti tra modelli, l'etichetta codificata (\texttt{label\_encoded}) compare tra le feature di input, e i risultati di quei confronti non sono quindi validi.

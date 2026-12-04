@@ -1,0 +1,63 @@
+\chapter{Comunicazioni wireless e loro problematiche}\label{cap:wireless}
+
+\todo{cappello del capitolo}
+% Suggerimento per il cappello: prima di parlare di attacchi serve capire come
+% funziona il mezzo wireless e perché è così esposto. Il capitolo presenta il
+% canale radio e i suoi problemi, i requisiti di sicurezza, le reti Wi-Fi da
+% cui vengono i dati, le reti 5G NR del lavoro di partenza e il monitoraggio
+% dello spettro con schede Wi-Fi commerciali.
+
+\section{Il mezzo wireless}\label{sec:mezzo}
+In una comunicazione wireless il segnale viaggia nello spazio libero e arriva al ricevitore attenuato e distorto. La potenza ricevuta diminuisce con la distanza (\emph{path loss}), varia lentamente per la presenza di ostacoli (\emph{shadowing}) e rapidamente per la somma di più copie dello stesso segnale che arrivano per percorsi diversi (\emph{fading})~\cite{goldsmith2005wireless}. Al segnale utile si sommano il rumore termico del ricevitore e i segnali di altri trasmettitori che usano la stessa frequenza. La qualità del collegamento dipende quindi dal rapporto tra la potenza del segnale e quella di rumore e interferenza, il SINR.
+
+Il canale radio è condiviso. Chiunque si trovi nel raggio di copertura può ricevere le trasmissioni e trasmettere a sua volta sulla stessa frequenza. Questo crea problemi anche in assenza di qualsiasi attaccante. Le bande a \num{2.4} e \SI{5}{GHz} sono usate senza licenza da tecnologie diverse, e il Wi-Fi deve convivere con dispositivi Bluetooth, telefoni cordless, baby monitor e forni a microonde. Gollakota et al.~\cite{gollakota2011smog} hanno mostrato che questi dispositivi possono far perdere la connessione a una rete 802.11n, e che spesso cambiare canale non basta perché un canale libero da interferenze non esiste.
+
+Per chi deve rilevare un attacco questo è un problema serio. Un aumento di energia su un canale può essere dovuto a un jammer, ma anche a un forno a microonde o a una rete vicina molto trafficata. Un rilevatore deve quindi distinguere l'interferenza malevola da quella normale, e la seconda cambia da un ambiente all'altro. Il capitolo~\ref{cap:risultati} mostra quanto questo pesi in pratica: soglie calibrate in una camera schermata danno moltissimi falsi allarmi in un laboratorio o in un ufficio (sezione~\ref{sec:fuori_distribuzione}).
+
+\section{Requisiti di sicurezza e punti deboli}\label{sec:requisiti}
+La sicurezza di una rete si descrive di solito con tre requisiti: riservatezza, integrità e disponibilità. Per i primi due le reti wireless usano meccanismi crittografici di autenticazione e cifratura, definiti negli standard come Wi-Fi e LTE. La rassegna di Zou et al.~\cite{zou2016survey} esamina le minacce a ogni livello della pila protocollare e i meccanismi di sicurezza dei principali standard, e dedica un'ampia parte alla sicurezza al livello fisico, cioè alle tecniche che usano le caratteristiche del canale radio invece della crittografia.
+
+La disponibilità è il requisito più difficile da garantire. La crittografia protegge il contenuto dei messaggi ma non impedisce a un trasmettitore di occupare il canale. Un dispositivo che aggiunge abbastanza energia sulla frequenza giusta abbassa il SINR di tutti i ricevitori vicini e blocca le comunicazioni senza conoscere chiavi o protocolli. Per questo il jamming è considerato una delle minacce più gravi per le reti wireless, perché può mettere fuori uso una rete anche quando i livelli superiori sono ben protetti~\cite{mpitziopoulos2009wsn,pirayesh2022jamming}. Inoltre si può realizzare con hardware facilmente reperibile~\cite{pelechrinis2011dos}.
+
+Un secondo punto debole riguarda i messaggi che i dispositivi si scambiano prima di essere autenticati, o che per scelta di progetto non sono protetti. Questi messaggi possono essere falsificati da chiunque. Ne vedremo esempi sia nel Wi-Fi sia nelle reti cellulari.
+
+\section{Reti Wi-Fi a 2,4 e 5 GHz}\label{sec:wifi}
+Le reti Wi-Fi seguono lo standard IEEE 802.11~\cite{ieee80211_2020}. Nella banda a \SI{2.4}{GHz} i canali hanno frequenze centrali distanziate di \SI{5}{MHz} a partire da \SI{2412}{MHz}, e poiché un canale occupa \SI{20}{MHz} quelli vicini si sovrappongono. Nella banda a \SI{5}{GHz} i canali da \SI{20}{MHz} non si sovrappongono, e nei dataset usati in questa tesi vanno da \num{5180} a \SI{5825}{MHz}~\cite{ali2024rfjamming}. Gli emendamenti più recenti permettono di unire canali adiacenti e usare larghezze di 40 o \SI{80}{MHz}, configurazioni che nei nomi dei file dei dataset compaiono come ht20, ht40 e vht80.
+
+L'accesso al mezzo usa il CSMA/CA. Prima di trasmettere una stazione ascolta il canale con la procedura di \emph{clear channel assessment}, e lo considera occupato se riconosce l'inizio di una trama 802.11 oppure se l'energia ricevuta supera una soglia. Se il canale è libero la stazione attende un tempo casuale e poi trasmette, altrimenti rimanda~\cite{ieee80211_2020}. Questo meccanismo rende il Wi-Fi molto sensibile alle interferenze. Un jammer non ha bisogno di corrompere ogni trama, perché gli basta tenere occupato il canale per far rimandare le trasmissioni a tutte le stazioni che lo sentono~\cite{xu2005jamming}.
+
+Il Wi-Fi ha anche punti deboli al livello MAC. Bellardo e Savage~\cite{bellardo2003dos} hanno mostrato in modo sperimentale che i messaggi di gestione usati per disconnettere un client (\emph{deauthentication} e \emph{disassociation}) non erano autenticati, e che un attaccante poteva quindi spedirli a nome di un altro dispositivo per scollegarlo dalla rete. Gli autori notano che l'attacco era semplice da realizzare e già usato da altri, e propongono contromisure implementabili nel firmware delle schede esistenti. È un esempio di negazione del servizio che non richiede di trasmettere molta energia, a differenza del jamming.
+
+\section{Reti mobili 5G NR}\label{sec:nr}
+Il 5G New Radio (NR) usa una modulazione OFDM con spaziatura delle sottoportanti configurabile e un accesso al canale coordinato dalla stazione base (gNB)~\cite{dahlman2020nr}. Due elementi del livello fisico sono importanti per questa tesi, perché gli scenari sintetici del lavoro di partenza~\cite{baggiano2025mobisec} li imitano.
+
+Il primo è il blocco di sincronizzazione, chiamato SS/PBCH block o SSB. Contiene i segnali di sincronizzazione primario e secondario (PSS e SSS) e il canale di broadcast fisico (PBCH), che trasporta le informazioni di sistema essenziali (MIB). Un terminale che si accende cerca gli SSB per trovare le celle disponibili, sincronizzarsi e leggere le informazioni minime per accedere alla rete~\cite{3gpp38211,dahlman2020nr}.
+
+Il secondo è la procedura di accesso casuale (RACH). Per collegarsi alla rete il terminale trasmette un preambolo sul canale PRACH, scelto tra un insieme di 64 preamboli disponibili in ogni occasione di trasmissione. La stazione base risponde con un messaggio di risposta, a cui seguono un messaggio del terminale e, quando serve, la risoluzione della contesa~\cite{3gpp38213}. I preamboli sono ottenuti da sequenze di Zadoff-Chu, scelte per le loro buone proprietà di correlazione~\cite{3gpp38211}.
+
+Entrambi gli elementi vengono usati prima che il terminale sia autenticato, e il terminale non ha modo di verificare che un SSB provenga davvero dall'operatore. Un attaccante che disturba o falsifica gli SSB, o che interferisce con il PRACH, può quindi impedire l'accesso alla rete o attirare i terminali verso una stazione base falsa~\cite{lichtman2018nr}. Il capitolo~\ref{cap:attacchi} descrive questi attacchi più in dettaglio.
+
+\section{Monitoraggio dello spettro con schede Wi-Fi}\label{sec:spectral}
+Per accorgersi di un'interferenza bisogna misurare lo spettro. Gli analizzatori di spettro e le radio software sono precisi ma costosi, e non sono presenti nelle reti già installate. Molte schede Wi-Fi possono però fare da semplici analizzatori. Airshark~\cite{rayanchu2011airshark} ha mostrato già nel 2011 che i campioni spettrali di una scheda Wi-Fi commerciale, senza hardware aggiuntivo, bastano per riconoscere i dispositivi non Wi-Fi che trasmettono nella stessa banda. Se il rilevamento funziona con questo tipo di misure, può essere integrato in ogni access point.
+
+Le schede Qualcomm Atheros, con i driver Linux ath9k e ath10k, offrono la funzione di \emph{spectral scan}. La scheda calcola una FFT del segnale ricevuto e restituisce, per ogni campione, la magnitudine dei bin di frequenza insieme ad alcune informazioni del ricevitore~\cite{ath9kspectral}. Il RF Jamming Dataset e WiFiSpectralJam usano proprio questa funzione. Nella versione più recente le misure sono raccolte con un Raspberry Pi Compute Module 4 e una scheda QCA9880 con driver ath10k, mentre il jamming è generato con una HackRF One controllata dal software JamRF~\cite{ali2024rfjamming,herzalla2026wifispectraljam}.
+
+I dataset non riportano i singoli bin, ma otto grandezze per riga~\cite{ali2024rfjamming,herzalla2026wifispectraljam}:
+\begin{itemize}
+  \item \texttt{freq1}, la frequenza centrale del canale osservato;
+  \item \texttt{noise}, la stima del rumore di fondo fornita dalla scheda;
+  \item \texttt{max\_magnitude}, la magnitudine del bin più forte;
+  \item \texttt{total\_gain\_db}, il guadagno applicato dal ricevitore;
+  \item \texttt{base\_pwr\_db}, \texttt{relpwr\_db} e \texttt{avgpwr\_db}, misure di potenza ricavate dai bin;
+  \item \texttt{rssi}, l'intensità del segnale ricevuto.
+\end{itemize}
+\todo{controllare nel paper del dataset la definizione esatta di \texttt{base\_pwr\_db}, \texttt{relpwr\_db} e \texttt{avgpwr\_db}.}
+
+La documentazione del driver ath9k spiega che la potenza di ciascun bin si ricava da RSSI, rumore di fondo e magnitudine, e che per il calcolo si assume un rumore di fondo di \SI{-96}{dBm}, mentre quello reale può essere diverso~\cite{ath9kspectral}. Le grandezze dipendono quindi anche dallo stato del ricevitore, e in particolare dal controllo automatico del guadagno. È un dettaglio che torna utile nel capitolo~\ref{cap:risultati}, dove la sola feature \texttt{noise} separa sessioni di registrazione diverse (sezione~\ref{sec:scorciatoie}).
+
+I dataset distinguono due modalità di acquisizione. Nella scansione attiva la scheda esplora i canali e torna periodicamente al proprio canale operativo tra una visita e l'altra~\cite{kaggle_rfjamming}. Nella scansione passiva, come si vedrà nella sezione~\ref{sec:passive}, ogni file percorre i canali uno dopo l'altro.
+
+Queste statistiche sono molto più povere dei campioni IQ, che descrivono la forma d'onda ricevuta in fase e quadratura. Esistono dataset di jamming con misure del livello fisico più dettagliate~\cite{alhazbi2023iq}, ma richiedono radio software e non schede commerciali. Le statistiche di una scheda Wi-Fi hanno il vantaggio di essere disponibili su dispositivi già installati, al prezzo di perdere una parte dell'informazione sul segnale prima ancora che inizi l'analisi.
+
+\section{Problemi aperti}\label{sec:problemi_wireless}
+Da quanto visto emergono tre problemi che accompagnano tutto il resto della tesi. Il primo è che l'interferenza non è sempre un attacco: un rilevatore deve separare il jamming da tutte le sorgenti legittime presenti nell'ambiente, che cambiano da un luogo all'altro. Il secondo è che alcuni segnali, nel Wi-Fi come nel 5G, vengono usati prima di qualsiasi autenticazione e restano esposti a falsificazioni e disturbi mirati. Il terzo riguarda le misure: le schede commerciali permettono di monitorare lo spettro ovunque, ma forniscono statistiche riassuntive che dipendono anche dallo stato del ricevitore. Ogni metodo di rilevamento, classico o quantistico, lavora dentro questi limiti.

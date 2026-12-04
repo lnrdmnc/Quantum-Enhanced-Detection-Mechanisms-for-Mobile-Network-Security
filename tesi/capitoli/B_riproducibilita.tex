@@ -1,0 +1,38 @@
+\chapter{Riproducibilità}\label{app:riproducibilita}
+
+\todo{cappello dell'appendice}
+% Suggerimento per il cappello: qui si spiega come è organizzato il codice e
+% come ripetere gli esperimenti.
+
+\section{Struttura del repository}
+Il codice si trova nel branch \texttt{feat/real-dataset-pipeline} del repository del progetto. La cartella \texttt{qdetect/} contiene il pacchetto comune, con i moduli \texttt{data}, \texttt{metrics}, \texttt{baselines}, \texttt{quantum}, \texttt{oneclass}, \texttt{qkernel}, \texttt{files} e \texttt{passive} e i relativi test. In \texttt{notebooks/} c'è un notebook per ogni esperimento, numerati nell'ordine in cui vanno eseguiti, e in \texttt{results/} ci sono i CSV dei risultati e un riepilogo per ogni esperimento eseguito sul server. La tabella~\ref{tab:notebook} collega i notebook alle sezioni della tesi.
+
+\begin{table}[ht]
+\centering
+\caption{Notebook ed esperimenti corrispondenti.}\label{tab:notebook}
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule
+Notebook & Contenuto & Sezione \\
+\midrule
+00 & preparazione della divisione dei dati e del test nuovo sul CSV & \ref{sec:memorizzazione} \\
+10, 11 & notebook di confronto e QAOA a 8 qubit nella versione originale & \ref{sec:revisione} \\
+20 & modelli classici sul CSV & \ref{sec:memorizzazione} \\
+30 & classificatori quantistici variazionali & \ref{sec:variazionali} \\
+40 & rilevatori one-class e soglie conformi & \ref{sec:variazionali} \\
+50 & kernel quantistico e geometric difference & \ref{sec:geometria} \\
+60 & protocollo per file sui file originali & \ref{sec:protocollo_file} \\
+61 & scansione passiva per canale & \ref{sec:passive} \\
+62 & corpus QCA9880, positivi e negativi dalla stessa campagna & \ref{sec:regime_debole} \\
+63 & jamming debole, confronto tra classici e quantistici & \ref{sec:regime_debole} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Ambiente}
+Gli esperimenti usano Python con NumPy, scikit-learn e PennyLane~\cite{bergholm2018pennylane}. \todo{riportare le versioni esatte prese dall'ambiente del server.} I notebook dal 60 al 63 sono stati eseguiti sul server del gruppo, in background e con al massimo 16 core.
+
+\section{Seed e dati}
+I modelli con una componente casuale usano i seed 42, 123, 2024, 2025 e 2026. La divisione per file si basa su un hash del contenuto o del percorso di ciascun file, quindi dà sempre lo stesso risultato. I dataset non sono inclusi nel repository, e le loro fonti sono indicate nel capitolo~\ref{cap:implementazione}~\cite{herzalla2026wifispectraljam,kaggle_rfjamming}.
+
+\section{Figure}
+Le figure del capitolo~\ref{cap:risultati} si ottengono con lo script \texttt{figure/genera\_figure.py} a partire dai CSV in \texttt{results/}.

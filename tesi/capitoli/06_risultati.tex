@@ -1,0 +1,135 @@
+\chapter{Risultati sperimentali}\label{cap:risultati}
+
+\todo{cappello del capitolo}
+% Suggerimento per il cappello: i risultati sono presentati nell'ordine in cui
+% sono stati ottenuti; ogni passo ha mostrato che il precedente sopravvalutava
+% i modelli, fino ad arrivare al caso del jamming debole (sezione 6.7), l'unico
+% in cui il confronto tra classici e quantistici dice qualcosa.
+
+\section{Memorizzazione nel CSV unificato}\label{sec:memorizzazione}
+Le otto feature dello spectral scan sono numeri interi o comunque quantizzati, e molte righe si ripetono identiche. Dividendo i dati a caso per riga, il \SI{97.2}{\percent} delle righe del test originale si ritrova uguale anche nel training. Una semplice tabella che assegna a ogni vettore l'etichetta vista in training ottiene un'accuratezza del \SI{99.25}{\percent}. Su questo test, quindi, si misura quanto il modello ricorda e non quanto generalizza.
+
+Per questo motivo è stato costruito un secondo test, chiamato qui \emph{test nuovo}, che contiene solo vettori di feature assenti dal training. La figura~\ref{fig:memorizzazione} mette a confronto le due valutazioni per i modelli classici. Sul test originale tutti arrivano a un AUROC di circa \num{0.999}, mentre sul test nuovo si scende a valori tra \num{0.90} e \num{0.98} e le differenze tra i modelli diventano visibili.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig_memorizzazione.pdf}
+  \caption[Test originale e test nuovo]{AUROC dei modelli classici addestrati su \num{20000} righe, sul test originale (che contiene righe già viste in training) e sul test nuovo (solo vettori mai visti).}
+  \label{fig:memorizzazione}
+\end{figure}
+
+\section{Classificatori quantistici variazionali sul CSV}\label{sec:variazionali}
+Tutti i modelli sono stati addestrati sulle stesse \num{5000} righe, con lo stesso preprocessing e cinque seed diversi. I risultati sono nella tabella~\ref{tab:csv} e nella figura~\ref{fig:confronto}.
+
+\begin{table}[ht]
+\centering
+\caption[Confronto sul CSV unificato]{AUROC sul CSV unificato con \num{5000} righe di training, media su cinque seed (un solo seed per regressione logistica e SVM). Per i modelli senza un numero di parametri fisso la colonna è vuota.}\label{tab:csv}
+\begin{tabular}{@{}lrcc@{}}
+\toprule
+Modello & Parametri & Test originale & Test nuovo \\
+\midrule
+Random Forest & & \num{0.999} & \num{0.962} \\
+Gradient Boosting & & \num{0.998} & \num{0.957} \\
+SVM RBF & & \num{0.997} & \num{0.939} \\
+MLP (100, 50) & & \num{0.997} & \num{0.934} \\
+QAOA RF-aware, 8 qubit & 126 & \num{0.996} & \num{0.923} \\
+MLP piccolo (10 neuroni) & 101 & \num{0.994} & \num{0.906} \\
+Regressione logistica & 9 & \num{0.993} & \num{0.895} \\
+VQE-inspired, 4 qubit, lettura affine & 26 & \num{0.973} & \num{0.825} \\
+VQE-inspired, 4 qubit & 24 & \num{0.950} & \num{0.757} \\
+VQS-inspired, 4 qubit & 24 & \num{0.942} & \num{0.747} \\
+QAOA-inspired, 4 qubit & 4 & \num{0.707} & \num{0.474} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig_confronto_test_nuovo.pdf}
+  \caption[Quantistici e classici sul test nuovo]{AUROC sul test nuovo, media e deviazione standard su cinque seed.}
+  \label{fig:confronto}
+\end{figure}
+
+Il miglior modello quantistico è il QAOA a 8 qubit, con un AUROC di \num{0.923 \pm 0.007}. Fa meglio dell'MLP piccolo, ma resta dietro a Random Forest e Gradient Boosting. I modelli a 4 qubit vanno molto peggio, e il QAOA a 4 qubit, che ha solo quattro parametri, è vicino al caso. Aggiungendo una lettura affine, cioè una scala e un bias addestrabili applicati all'uscita $\braket{Z_0}$, il VQE guadagna circa 7 punti: una parte del problema stava quindi nel modo in cui si legge il circuito. Addestrato su tutto il training, cioè su \num{52.8} milioni di righe, il Gradient Boosting arriva a \num{0.990} sul test nuovo.
+
+\paragraph{Rilevatori one-class sul CSV.} I rilevatori addestrati sui soli benigni ottengono AUROC più basse, \num{0.740} con la distanza di Mahalanobis e \num{0.629} con la One-Class SVM su kernel quantistico. C'è però un problema più serio. La soglia conforme calcolata sui benigni di training non mantiene la promessa, e con $\alpha=\SI{1}{\percent}$ il falso allarme osservato sul test nuovo è del \SI{25}{\percent} per Mahalanobis e del \SI{15}{\percent} per il kernel quantistico. Il motivo è che calibrazione e test non sono scambiabili, perché il test nuovo è fatto apposta di vettori diversi da quelli già visti. Con la divisione per riga, quindi, non funziona nemmeno il controllo del falso allarme.
+
+\section{Protocollo per file}\label{sec:protocollo_file}
+Il protocollo del relatore (notebook 60) è stato eseguito sui file originali. Sono stati campionati \num{21901} file per strato, di ogni file si usano i primi 128 report e la divisione è per file, 50/25/25. La tabella~\ref{tab:protocollo} riporta i risultati principali.
+
+\begin{table}[ht]
+\centering
+\caption[Protocollo per file]{AUROC massima per famiglia di modelli con il protocollo per file. Per ``fondo'' si intendono i benigni registrati in camera schermata, per ``reale'' quelli registrati in ambiente reale.}\label{tab:protocollo}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Training $\to$ test (benigni di test) & One-class & Supervisionato \\
+\midrule
+attiva $\to$ attiva (fondo) & \num{1.000} & \num{1.000} \\
+attiva $\to$ attiva (reale) & \num{0.976} & \num{1.000} \\
+passiva $\to$ passiva (fondo) & \num{0.876} & \num{0.976} \\
+passiva $\to$ passiva (reale) & \num{0.622} & \num{0.917} \\
+attiva $\to$ passiva (fondo) & \num{0.649} & \num{0.737} \\
+passiva $\to$ attiva (fondo) & \num{0.995} & \num{0.882} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In scansione attiva il problema è risolto del tutto. L'AUROC vale 1 a tutte le potenze, comprese le più basse, e con entrambe le forme d'onda, già con 8 report. La scansione passiva sembrava più difficile, soprattutto sul canale a \SI{5745}{MHz}, dove il miglior one-class arriva a \num{0.624}. Il protocollo ha anche segnalato due casi in cui i dati non bastano. In scansione attiva ci sono solo 404 file benigni di fondo, e quindi circa 92 di calibrazione, meno dei 99 che servono per una soglia con $\alpha=\SI{1}{\percent}$. In scansione passiva i 329 file di calibrazione non bastano per $\alpha=\SI{0.1}{\percent}$.
+
+\section{Scansione passiva e finestra di osservazione}\label{sec:passive}
+In scansione passiva ogni file è una scansione dei canali in sequenza, da \num{5180} a \SI{5825}{MHz} oppure da \num{2412} a \SI{2462}{MHz}, per un totale di circa \num{4700} righe. Le prime 128 righe usate dal protocollo contengono \emph{solo il primo canale}. Se il jammer trasmette su un altro canale, la finestra semplicemente non lo vede. La difficoltà a \SI{5745}{MHz} dipendeva quindi dalla finestra e non dal jamming.
+
+Il notebook 61 ricostruisce le finestre sul canale osservato, usando \num{17585} file malevoli e \num{20432} benigni di fondo. Guardando il canale del jammer l'AUROC è \num{1.000} per tutti i canali e tutte le potenze, \textbf{anche a \SI{3}{dBm}}. Con $\alpha=\SI{0.1}{\percent}$ si rileva il \SI{100}{\percent} degli attacchi, con un falso allarme osservato tra lo \SI{0}{\percent} e lo \SI{0.15}{\percent} e un limite superiore al \SI{95}{\percent} tra lo \SI{0.09}{\percent} e lo \SI{0.34}{\percent}. Anche con soli 8 report per finestra il rilevamento con $\alpha=\SI{0.1}{\percent}$ resta tra il \SI{93}{\percent} e il \SI{99}{\percent}.
+
+\section{Differenze tra sessioni di registrazione}\label{sec:scorciatoie}
+Un modello può separare le classi anche per motivi che non hanno a che fare con il jamming, per esempio perché benigni e malevoli sono stati registrati in sessioni diverse. Per scoprirlo si possono guardare i canali \emph{lontani} dal jammer, dove il jamming non dovrebbe lasciare tracce.
+
+A \SI{5}{GHz} i rilevatori one-class restano intorno a un AUROC di \num{0.65} sui canali lontani, mentre i supervisionati arrivano a valori tra \num{0.91} e \num{0.94}, perché usano piccole differenze tra una sessione e l'altra. A \SI{2.4}{GHz} l'AUROC è \num{1.000} su \emph{tutti} i canali. Con il jammer a \SI{2412}{MHz} e il canale osservato a \SI{2462}{MHz} basta la sola feature \texttt{noise} a separare le classi, che vale in media \SI{-96.1}{dBm} nei benigni e \SI{-101.9}{dBm} nei malevoli. Può essere una differenza nel modo in cui sono state fatte le registrazioni oppure un effetto del jammer sul controllo automatico del guadagno del ricevitore, e con i dati disponibili non è possibile distinguere tra le due spiegazioni. Nel corpus QCA9880, infine, i file benigni dedicati vengono da un'altra sessione, e anche i canali lontani dal jammer li separano dai malevoli, con un AUROC mediano di \num{0.994}.
+
+\section{Dalla camera schermata all'ambiente reale}\label{sec:fuori_distribuzione}
+I benigni registrati in ambiente reale contengono traffico Wi-Fi vero. Se la soglia viene calibrata sui benigni in camera con $\alpha=\SI{1}{\percent}$, su questi benigni il rilevatore one-class dà il \SI{67}{\percent} di falsi allarmi a \SI{5}{GHz} e quasi il \SI{100}{\percent} a \SI{2.4}{GHz}, mentre quello supervisionato ne dà tra il \SI{43}{\percent} e il \SI{95}{\percent}. Nel corpus QCA9880 i benigni registrati in laboratorio e in ufficio producono tra il \SI{59}{\percent} e il \SI{79}{\percent} di falsi allarmi. In nessuno dei dataset c'è jamming registrato in ambiente reale, quindi il caso più vicino all'uso pratico non si può valutare con i dati disponibili.
+
+\section{Jamming debole}\label{sec:regime_debole}
+Per evitare le differenze tra sessioni, nel corpus QCA9880 positivi e negativi sono stati presi dalla stessa campagna di registrazione. Per ogni canale $f$ a \SI{5}{GHz} i positivi sono le finestre a $f$ dei file con il jammer su $f$, e i negativi le finestre a $f$ dei file con il jammer nell'altra banda. In questo modo la soglia conforme funziona come previsto, e con $\alpha=\SI{1}{\percent}$ il falso allarme osservato resta tra lo \SI{0.9}{\percent} e l'\SI{1.1}{\percent}.
+
+A 20 e \SI{40}{cm}, e a \SI{2.4}{GHz}, quasi tutti i modelli superano un AUROC di \num{0.98}. Il caso difficile è il jamming a \SI{0}{dBm} a \SI{60}{cm}. Il confronto finale (notebook 63) usa fino a 5 finestre per file e per canale, e il test contiene \num{16660} finestre negative e, a \SI{60}{cm} e \SI{0}{dBm}, 140 finestre positive provenienti da 28 file. La tabella~\ref{tab:regime_debole} e la figura~\ref{fig:regime_debole} mostrano come cambiano i risultati con il numero $W$ di report per finestra.
+
+\begin{table}[ht]
+\centering
+\small
+\caption[Jamming debole]{Jamming debole (\SI{5}{GHz}, \SI{60}{cm}, \SI{0}{dBm}). AUROC per diversi valori di $W$ e tasso di rilevamento (TPR) a falso allarme fissato, passando da $W=8$ a $W=128$.}\label{tab:regime_debole}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Modello & $W=8$ & $W=32$ & $W=128$ & TPR, \SI{1}{\percent} & TPR, \SI{0.1}{\percent} \\
+\midrule
+Random Forest (sup.) & \num{0.920} & \num{0.962} & \num{0.979} & \num{0.51}$\to$\num{0.84} & \num{0.31}$\to$\num{0.74} \\
+MLP piccolo, 91 parametri (sup.) & \num{0.871} & \num{0.924} & \num{0.953} & \num{0.47}$\to$\num{0.70} & \num{0.32}$\to$\num{0.55} \\
+Regressione logistica (sup.) & \num{0.867} & \num{0.909} & \num{0.938} & \num{0.47}$\to$\num{0.67} & \num{0.29}$\to$\num{0.53} \\
+RFF-Mahalanobis & \num{0.827} & \num{0.884} & \num{0.936} & \num{0.36}$\to$\num{0.61} & \num{0.19}$\to$\num{0.50} \\
+Mahalanobis & \num{0.826} & \num{0.879} & \num{0.931} & \num{0.38}$\to$\num{0.52} & \num{0.00}$\to$\num{0.46} \\
+OCSVM, RBF & \num{0.780} & \num{0.842} & \num{0.915} & \num{0.10}$\to$\num{0.58} & \num{0.00}$\to$\num{0.29} \\
+OCSVM, kernel quantistico (7 qubit) & \num{0.725} & \num{0.757} & \num{0.874} & \num{0.11}$\to$\num{0.51} & \num{0.01}$\to$\num{0.27} \\
+OCSVM, kernel separabile & \num{0.565} & \num{0.625} & \num{0.735} & \num{0.01}$\to$\num{0.24} & \num{0.00}$\to$\num{0.04} \\
+VQE-inspired, 7 qubit (sup.) & \num{0.606} & \num{0.644} & \num{0.652} & \num{0.03}$\to$\num{0.11} & \num{0.01}$\to$\num{0.02} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{fig_regime_debole.pdf}
+  \caption[AUROC nel jamming debole]{Jamming debole: AUROC al variare del numero di report per finestra $W$.}
+  \label{fig:regime_debole}
+\end{figure}
+
+Il caso è difficile, ma si può affrontare. Con la Random Forest il rilevamento con l'\SI{1}{\percent} di falsi allarmi passa dal \SI{51}{\percent} all'\SI{84}{\percent} quando $W$ sale da 8 a 128, e quindi il numero di osservazioni a disposizione pesa parecchio.
+
+Nessun modello quantistico fa meglio dei classici. Il kernel quantistico resta sempre sotto il kernel RBF calcolato sugli stessi angoli e sotto i rilevatori one-class classici. Rispetto al miglior one-class classico il test di DeLong dà differenze tra \num{-0.06} e \num{-0.13}, con $p<0{,}001$ per ogni valore di $W$. L'entanglement però serve a qualcosa. Con 8 report il kernel con le porte CNOT ottiene \num{0.725}, quello senza CNOT \num{0.565}, il che vuol dire che il kernel quantistico coglie correlazioni tra le feature, anche se non più di quanto facciano i kernel classici. Il VQE a 7 qubit impara poco, con AUROC tra \num{0.61} e \num{0.65}, circa \num{0.38} sotto la Random Forest ($p<0{,}001$).
+
+Bisogna tenere presente un limite. I positivi vengono da soli 28 file, e gli intervalli di DeLong, larghi circa $\pm 0{,}03$ o $\pm 0{,}05$, sono calcolati come se le finestre fossero indipendenti. Le finestre dello stesso file però sono correlate, quindi gli intervalli veri sono più larghi.
+
+\section{Geometria del kernel quantistico}\label{sec:geometria}
+La geometric difference tra il kernel quantistico a 6 qubit e un kernel RBF è compresa tra \num{1.6} e \num{2.0}, sia sul CSV sia sui file originali (tra \num{1.58} e \num{1.62} in scansione attiva, tra \num{1.82} e \num{1.88} in passiva). Sono valori bassi. Secondo il criterio di Huang et al.~\cite{huang2021power} il kernel classico riesce a riprodurre quasi tutta la geometria di quello quantistico, e non c'è da aspettarsi un vantaggio nella predizione, come in effetti si è visto nella sezione~\ref{sec:regime_debole}.
+
+\section{Considerazioni sui risultati}\label{sec:sintesi_risultati}
+I risultati quasi perfetti sul CSV unificato erano dovuti alla memorizzazione. Sui vettori mai visti i modelli si distinguono, e i classici restano davanti. Con la divisione per file la scansione attiva è risolta del tutto, e quella passiva lo diventa appena si guarda il canale giusto: le difficoltà osservate all'inizio dipendevano dalla finestra o dalle sessioni di registrazione. Le soglie calibrate in camera non funzionano in ambiente reale. Nell'unico caso davvero difficile trovato, il jamming debole a \SI{5}{GHz}, i modelli classici fanno meglio dei quantistici in modo statisticamente significativo, e il numero di osservazioni conta più della scelta del modello. Nel capitolo~\ref{cap:relatore} si vedrà che questo esito non dipende dai modelli scelti ma da un limite di principio.

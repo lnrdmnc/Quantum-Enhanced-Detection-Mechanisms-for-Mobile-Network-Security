@@ -1,0 +1,61 @@
+\chapter{Quando il calcolo quantistico può aiutare: il modello del relatore}\label{cap:relatore}
+
+\todo{cappello del capitolo}
+% Suggerimento per il cappello: presenta i due lavori del relatore, ancora in
+% preparazione. Q-SPECTRA si basa su lavori precedenti del relatore e di altri
+% autori e spiega perché i modelli quantistici non battono i classici sui dati
+% già misurati; Q-RESONANCE ne è la prosecuzione e cerca il vantaggio nella
+% fase di acquisizione. Ricorda che qui c'è solo un riassunto e che
+% dimostrazioni e dettagli sono nei lavori originali~\cite{qspectra2026,qresonance2026}.
+
+\section{Q-SPECTRA}
+Q-SPECTRA~\cite{qspectra2026} si chiede quando il calcolo quantistico possa aiutare a rilevare interferenze a radiofrequenza. Il lavoro procede per gradi, e a ogni passo fa un'ipotesi più forte della precedente sul tipo di accesso al segnale.
+
+Il primo passo usa gli stessi dati di spectral scan di questa tesi. L'unico caso che sembrava difficile era il jamming fuori canale in scansione passiva, e nel capitolo~\ref{cap:risultati} si è visto che quella difficoltà dipendeva dalla finestra di osservazione (sezione~\ref{sec:passive}). Il secondo passo suppone di poter interrogare il campo radio in modo quantistico coerente, attraverso un oracolo. In quel caso, per alcuni problemi di ricerca, il numero di interrogazioni necessarie si riduce in modo dimostrabile. Il terzo passo guarda a come funziona un ricevitore vero. Un ricevitore passivo prima misura il segnale e poi lo carica in un circuito, e non può costruire quell'oracolo senza pagare un costo di acquisizione che cancella il vantaggio. Con ricevitori dominati dal rumore termico, calcolo quantistico e classico crescono allo stesso modo. Il quarto passo considera il sensing con entanglement. Per imparare canali di spostamento casuale un vantaggio è stato dimostrato~\cite{oh2024displacement,liu2025photonic}, ma riguarda segnali con una simmetria che un normale jammer additivo non ha. Nell'ultimo passo, su un secondo corpus di campioni IQ~\cite{alhazbi2023iq}, le feature che servirebbero a quel vantaggio non migliorano nessuna delle decisioni confrontate.
+
+Alla base di questi risultati c'è un'osservazione semplice, che qui si riporta in forma informale.
+
+\begin{proposizione}[Elaborazione dopo la misura]
+Se l'unica informazione disponibile è un record classico $r$ già acquisito, qualsiasi procedura quantistica che riceve $r$ e restituisce una decisione realizza una distribuzione condizionata $P(\text{decisione}\mid r)$, che una procedura classica con accesso a numeri casuali può riprodurre. Le coppie di falso allarme e rilevamento raggiungibili sono quindi le stesse per i due modelli di calcolo.
+\end{proposizione}
+
+Il calcolo quantistico può rendere una decisione meno costosa da calcolare, ma non più accurata. Q-SPECTRA conclude che per il rilevamento del jamming convenzionale non c'è vantaggio quantistico, e suggerisce di non sviluppare altri classificatori quantistici su questi dati.
+
+\paragraph{Requisiti per un nuovo problema.} Da questo percorso il lavoro ricava cinque requisiti che un problema deve avere perché un vantaggio sia possibile. Bisogna dimostrare un limite dell'\emph{acquisizione}, e non della classificazione. La risorsa quantistica va usata \emph{prima} della misura. Al posto di un oracolo va descritta in modo esplicito l'interazione tra campo e sensore. Le proprietà cercate devono corrispondere a un effetto fisico misurabile. Infine queste proprietà non devono essere \emph{note} quando si acquisisce il segnale, perché se si sa già cosa cercare basta un sensore classico costruito apposta.
+
+\section{Q-RESONANCE}
+Q-RESONANCE~\cite{qresonance2026} costruisce un problema che rispetta i cinque requisiti e, per questo problema, dimostra un vantaggio nell'acquisizione con un rischio certificato.
+
+\paragraph{Il problema.} Un processo agisce su $d$ modi bosonici e, a ogni blocco di misure, applica uno spostamento casuale $x$ nello spazio delle fasi. Quando tutto è normale ($H_0$) lo spostamento è uniforme. Quando c'è un'anomalia ($H_1$) la densità diventa
+\begin{equation}
+  p_k(x)\propto 1+\lambda\cos(k^{\mathsf T}x),
+\end{equation}
+dove il vettore di segni $k$ è la \emph{firma} dell'anomalia. Le firme possibili sono $2^{2d-1}$, cioè \num{32768} con $d=8$, e quella vera non viene mai rivelata a chi osserva. Dopo $M$ blocchi bisogna dire se l'anomalia c'è e, se c'è, quale firma ha, con un falso allarme al massimo dell'\SI{1}{\percent} e una probabilità di rilevare e attribuire correttamente almeno del \SI{95}{\percent}.
+
+\paragraph{Limite inferiore per la misura omodina.} Con una misura omodina si legge, per ogni modo, una sola combinazione delle due quadrature. Il lavoro mostra che, qualunque angolo si scelga, per ogni modo sopravvive in media al massimo una frazione $H\approx0{,}541$ dell'informazione sull'armonica, e che le perdite si moltiplicano da un modo all'altro. Usando la divergenza di Kullback-Leibler si ricava che qualsiasi strategia omodina, anche adattiva e anche con un'elaborazione classica senza limiti, ha bisogno di un numero di blocchi che cresce come $(1/0{,}541)^d$.
+
+\paragraph{Costruzione con entanglement EPR.} Se ogni modo che attraversa il processo è entangled con un modo di riferimento (\emph{idler}) che resta fuori, una misura congiunta restituisce entrambe le componenti dello spostamento. Il rumore che si aggiunge è gaussiano, con varianza $\nu=e^{-2r}+(1-\eta)/\eta$, dove $r$ è lo squeezing ed $\eta$ l'efficienza ottica. Un test di massima verosimiglianza sulle firme rispetta i vincoli sul rischio, e se $\nu<0{,}307$ il rapporto tra i blocchi necessari alla misura omodina e quelli sufficienti con l'EPR cresce in modo esponenziale con $d$. La tabella~\ref{tab:qresonance} riporta alcuni valori.
+
+\begin{table}[ht]
+\centering
+\caption[Q-RESONANCE: blocchi necessari e sufficienti]{Blocchi necessari alla misura omodina e sufficienti alla strategia EPR con \SI{15}{dB} di squeezing~\cite{qresonance2026}.}\label{tab:qresonance}
+\begin{tabular}{@{}rrrl@{}}
+\toprule
+Modi $d$ & Omodina (necessari) & EPR (sufficienti) & Nota \\
+\midrule
+6 & 367 & 745 & nessuna separazione \\
+8 & \num{1254} & 961 & prima separazione certificata \\
+16 & \num{170881} & \num{2327} & \\
+32 & circa \num{3.2e9} & \num{10166} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Verifica numerica.} Il protocollo è stato fissato prima di guardare i risultati e comprende \num{55993} episodi simulati, sette scenari fisici e sedici budget di misure, con intervalli di Clopper-Pearson corretti per i confronti multipli. Negli scenari principali la strategia EPR supera di 68 fino a 94 punti percentuali, a parità di rischio, quindici strategie senza entanglement, tra cui strategie adattive e strategie con squeezing. Con perdite e meno squeezing il vantaggio resta in quattro scenari su cinque. Il lavoro riporta anche un caso negativo, con 4 modi e \SI{5}{dB}, in cui le strategie adattive senza entanglement bastano.
+
+\paragraph{Limiti dichiarati.} I risultati sono tutti simulati. Il limite inferiore vale per la misura omodina locale e non esclude misure collettive senza entanglement. Il modello assume che la forma della firma, l'intensità dell'anomalia e la distribuzione di base siano note. Il vantaggio riguarda il numero di misure e non il tempo di calcolo.
+
+\section{Collegamento con questa tesi}
+Il lavoro di partenza~\cite{baggiano2025mobisec} mostrava classificatori quantistici efficaci su dati sintetici, ma i buoni risultati dipendevano dai dati e da errori nel codice (capitolo~\ref{cap:implementazione}). Su dati RF reali, con il falso allarme sotto controllo, i modelli quantistici che lavorano su dati già misurati non superano i classici (capitolo~\ref{cap:risultati}), come ci si aspetta dal limite descritto in Q-SPECTRA. Q-RESONANCE mostra che, almeno in un problema ben definito, un vantaggio può esserci se le risorse quantistiche intervengono durante l'acquisizione.
+
+\paragraph{Una questione aperta.} Il modello di Q-RESONANCE è ottico, con un rumore vicino a quello del vuoto. A radiofrequenza e a temperatura ambiente il numero medio di fotoni termici per modo è $\bar n=1/(e^{hf/k_BT}-1)\approx k_BT/(hf)$, circa \num{1200} a \SI{5}{GHz} e \SI{290}{K}. Senza ricevitori raffreddati o una conversione del segnale verso il dominio ottico, la condizione $\nu<0{,}307$ sembra quindi fuori portata. Capire se il risultato si possa portare nelle reti wireless, e in che modo, è uno dei possibili seguiti di questa tesi (capitolo~\ref{cap:conclusioni}).

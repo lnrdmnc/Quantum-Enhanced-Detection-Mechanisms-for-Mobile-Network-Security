@@ -1,0 +1,63 @@
+% =====================================================================
+%  Tesi di laurea — progetto per Overleaf
+%  Compilatore: pdfLaTeX; bibliografia: Biber (biblatex)
+% =====================================================================
+\documentclass[12pt,a4paper,twoside,openright]{book}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,top=3cm,bottom=3cm,inner=3.2cm,outer=2.6cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow}
+\usepackage{xcolor}
+\usepackage{caption,subcaption}
+\usepackage{enumitem}
+\usepackage{csquotes}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,},group-separator={.},group-minimum-digits=4}
+\usepackage{listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible}
+\usepackage[backend=biber,style=numeric-comp,sorting=none,maxbibnames=6]{biblatex}
+\addbibresource{bibliografia.bib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{braket}
+
+\graphicspath{{figure/}}
+
+% Comandi di comodo
+\newcommand{\auroc}{\mathrm{AUROC}}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[DA FARE: #1]}}}
+\newtheorem{definizione}{Definizione}[chapter]
+\newtheorem{proposizione}{Proposizione}[chapter]
+
+\begin{document}
+
+\frontmatter
+\input{capitoli/frontespizio}
+\input{capitoli/sommario}
+\tableofcontents
+\listoffigures
+\listoftables
+
+\mainmatter
+\input{capitoli/01_introduzione}
+\input{capitoli/02_comunicazioni_wireless}
+\input{capitoli/03_attacchi_letteratura}
+\input{capitoli/04_fondamenti_quantistici}
+\input{capitoli/05_implementazione}
+\input{capitoli/06_risultati}
+\input{capitoli/07_modello_relatore}
+\input{capitoli/08_conclusioni}
+
+\appendix
+\input{capitoli/A_errori_notebook}
+\input{capitoli/B_riproducibilita}
+
+\backmatter
+\printbibliography[heading=bibintoc,title={Bibliografia}]
+
+\end{document}

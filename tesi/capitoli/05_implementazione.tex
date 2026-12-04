@@ -1,0 +1,73 @@
+\chapter{Implementazione}\label{cap:implementazione}
+
+\todo{cappello del capitolo}
+% Suggerimento per il cappello: racconta in poche frasi le fasi del lavoro
+% (revisione del codice di partenza, prime prove sul dataset reale, pipeline
+% comune, esperimenti sui file originali sul server) e dove si trova il codice
+% (branch feat/real-dataset-pipeline, appendice B).
+
+\section{Il lavoro di partenza}\label{sec:partenza}
+Il paper di riferimento~\cite{baggiano2025mobisec} propone di rilevare attacchi alle reti mobili con la VQS. Per ciascuna classe, benigna e malevola, si stimano media $\boldsymbol\mu$ e covarianza $\Sigma$ delle feature, e con questi valori si costruisce una Hamiltoniana di Ising diagonale
+\begin{equation}
+  H=\sum_i a_i Z_i+\sum_{i<j}J_{ij}Z_iZ_j .
+\end{equation}
+Il campione da classificare viene codificato nel circuito, e come punteggio di anomalia si usa la differenza tra le energie misurate con le due Hamiltoniane:
+\begin{equation}
+  \Delta E=\braket{H_{\text{malevolo}}}-\braket{H_{\text{benigno}}}.
+\end{equation}
+Gli esperimenti del paper riguardano tre scenari sintetici: spettri di potenza (PSD) con portanti false (\emph{fake SSB}), jamming a tono singolo e preamboli RACH di tipo Zadoff-Chu.
+
+\section{Revisione dell'implementazione}\label{sec:revisione}
+I nove notebook del repository originale (branch \texttt{main}) sono stati letti uno per uno insieme agli output salvati. L'elenco completo degli errori è nell'appendice~\ref{app:errori}; qui si riportano quelli che pesano di più sui risultati.
+
+\paragraph{Segno dell'aggiornamento VQS.} Nel codice l'aggiornamento è $\boldsymbol\theta\leftarrow\boldsymbol\theta+\Delta t\,M^{-1}\nabla E$, quindi i parametri salgono lungo il gradiente invece di scendere come nell'equazione~\eqref{eq:vqs}. Questo spiega alcune stranezze del paper, come l'energia del caso benigno che aumenta durante l'evoluzione e il bisogno di correggere il segno del punteggio a posteriori.
+
+\paragraph{Modelli di confronto.} Nel QAOA il mixer è scritto fuori dal ciclo sugli strati e viene applicato una volta sola. Il risolutore QUBO, per un errore di indentazione, restituisce sempre l'ultima classe. I \emph{decision stump} quantistici non vengono mai addestrati, perché un \texttt{import numpy} sostituisce la versione di NumPy fornita da PennyLane, l'unica che permette di calcolare i gradienti.
+
+\paragraph{Dati sintetici.} Le portanti sono deterministiche e il rumore è molto basso, tanto che una soglia su una sola feature separa le classi alla perfezione. In queste condizioni un AUROC pari a 1 non dice nulla sulla qualità del modello. Nello scenario RACH, poi, i campioni positivi e negativi hanno anche ritardi e rapporti segnale/rumore diversi, e il modello impara la posizione del picco anziché la presenza del preambolo. Infine, alcune AUROC vicine a zero, lette come fallimenti, erano in realtà separazioni perfette con il segno del punteggio invertito.
+
+\section{Dati reali}\label{sec:dati}
+Sono stati usati tre insiemi di dati, tutti registrati con schede Wi-Fi Qualcomm Atheros in modalità \emph{spectral scan}. Ogni riga contiene otto statistiche del ricevitore: \texttt{freq1}, \texttt{noise}, \texttt{max\_magnitude}, \texttt{total\_gain\_db}, \texttt{base\_pwr\_db}, \texttt{rssi}, \texttt{relpwr\_db} e \texttt{avgpwr\_db}. La tabella~\ref{tab:dati} li riassume.
+
+\begin{table}[ht]
+\centering
+\caption{Insiemi di dati usati nella tesi.}\label{tab:dati}
+\begin{tabularx}{\textwidth}{@{}lXr@{}}
+\toprule
+Insieme & Contenuto & Dimensione \\
+\midrule
+CSV unificato & righe di tutti i file in scansione attiva, concatenate, bilanciate e divise a caso per riga in training (80\%) e test (20\%) & \num{65940000} righe \\
+File originali~\cite{herzalla2026wifispectraljam} & un file per registrazione, in scansione attiva (\num{4358} file) e passiva (\num{91732} file), in camera schermata e in ambiente reale, con jammer a tono singolo o a rumore gaussiano & \num{96090} file \\
+QCA9880 & registrazioni in camera con jammer su 25 canali a \num{2.4} e \SI{5}{GHz}, a 20, 40 e \SI{60}{cm}, con 0, 5 e \SI{10}{dBm}; benigni in camera, in laboratorio e in ufficio & \num{2280} file (ht20) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Il modo in cui è stato costruito il CSV unificato è stato ricavato dai notebook presenti sul server. I file vengono concatenati, le etichette sono prese dai nomi delle cartelle, le classi vengono bilanciate e le righe divise a caso tra training e test. È questa divisione per riga a causare la memorizzazione descritta nella sezione~\ref{sec:memorizzazione}.
+
+Per i file originali manca il \emph{manifest} dell'ultima versione del dataset. Etichetta, modalità di scansione, tipo di benigno (camera o ambiente reale), forma d'onda, potenza, canale e luogo sono però scritti nei percorsi dei file, e il modulo \texttt{qdetect.files} li ricostruisce da lì. Il numero di file ottenuto, \num{96090}, è lo stesso dichiarato dagli autori del dataset.
+
+\section{La pipeline \texttt{qdetect}}\label{sec:pipeline}
+Per confrontare i modelli alle stesse condizioni è stato scritto un pacchetto Python comune, accompagnato da test automatici. I moduli sono questi:
+\begin{itemize}
+  \item \texttt{data} si occupa del campionamento per classe da file molto grandi, di dividere i dati senza che lo stesso vettore di feature finisca in due insiemi, di stimare il preprocessing solo sul training e di controllare quante righe di test compaiono anche nel training;
+  \item \texttt{metrics} calcola l'AUROC con intervallo di DeLong, il test di DeLong e il rilevamento a falso allarme fissato, e salva i risultati in un formato unico;
+  \item \texttt{baselines} contiene i modelli classici: regressione logistica, un MLP piccolo (circa 100 parametri) e uno più grande, SVM, Random Forest~\cite{breiman2001rf} e Gradient Boosting;
+  \item \texttt{quantum} contiene i classificatori variazionali (QAOA a 8 qubit, VQE, QAOA e VQS a 4 qubit) riscritti con la stessa interfaccia e valutati a blocchi con il \emph{broadcasting} di PennyLane~\cite{bergholm2018pennylane};
+  \item \texttt{oneclass} contiene i rilevatori addestrati sui soli benigni e il calcolo delle soglie conformi;
+  \item \texttt{qkernel} implementa il kernel quantistico di fedeltà usato nel protocollo del relatore, simulato in modo esatto e controllato contro PennyLane;
+  \item \texttt{files} e \texttt{passive} ricostruiscono il manifest dai percorsi, estraggono le finestre per canale e costruiscono la matrice tra canale osservato e canale del jammer.
+\end{itemize}
+
+\paragraph{Tempi di calcolo.} Valutando i campioni a blocchi, l'addestramento del QAOA a 8 qubit è sceso da circa un'ora a circa \SI{136}{s} per seed.
+
+\section{Protocollo sperimentale}\label{sec:protocollo}
+Gli esperimenti sui file originali seguono tutti lo stesso protocollo. Le righe o le finestre di uno stesso file finiscono sempre nello stesso insieme, con il 50\% dei file in training, il 25\% in calibrazione e il 25\% in test. I rilevatori one-class vengono addestrati solo sui benigni, mentre i modelli supervisionati sono riportati a parte come termine di paragone. La soglia è calcolata con il metodo conforme sui benigni di calibrazione, per $\alpha=\SI{1}{\percent}$ e $\alpha=\SI{0.1}{\percent}$, e per il falso allarme osservato si riporta il limite superiore di Clopper-Pearson. Tutti i modelli vedono gli stessi dati con lo stesso preprocessing, e quelli con una componente casuale vengono addestrati con più seed.
+
+Sono stati fatti anche alcuni controlli. Si è provato a togliere le feature \texttt{noise} e \texttt{total\_gain\_db}, si sono osservati canali lontani dal jammer per scoprire eventuali scorciatoie e si sono usati i benigni registrati in ambiente reale come test fuori distribuzione.
+
+\section{Esecuzione sul server}\label{sec:server}
+I file originali, circa \SI{14}{GB}, si trovano sul server del gruppo di ricerca. Il repository è stato clonato in una cartella dedicata e i notebook sono stati eseguiti in background con al massimo 16 core, dato che il server è condiviso. Il protocollo del relatore (notebook 60) è stato eseguito senza cambiare modelli e metriche. Sono servite solo due modifiche, cioè il manifest ricostruito dai percorsi e la correzione di una divisione per una varianza quasi nulla, che sui dati reali produceva valori infiniti.
+
+\section{Modelli già presenti sul server}\label{sec:modelli_server}
+Sul server ci sono anche modelli addestrati in lavori precedenti del gruppo. Si tratta di due autoencoder convoluzionali addestrati sui soli benigni, uno sui dati di jamming e uno con un attacco \emph{rogue gNB} sintetico, con i relativi scaler e la soglia; del rilevatore one-class VQS-AD, salvato come template benigno più soglia; dei pesi del QAOA a 8 qubit, uno per seed. Tutti sono stati addestrati sul CSV unificato o con una divisione non per file, quindi anche i loro risultati risentono della memorizzazione discussa nel capitolo~\ref{cap:risultati}. \todo{decidere con il relatore se rivalutarli con la divisione per file.}

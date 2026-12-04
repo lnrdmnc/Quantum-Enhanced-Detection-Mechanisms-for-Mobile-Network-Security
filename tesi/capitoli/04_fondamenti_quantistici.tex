@@ -1,0 +1,60 @@
+\chapter{Fondamenti di quantum computing, quantum machine learning e valutazione}\label{cap:fondamenti}
+
+\todo{cappello del capitolo}
+% Suggerimento per il cappello: spiega che qui richiami solo le nozioni che
+% servono dopo (circuiti variazionali, kernel quantistici, strumenti statistici
+% per valutare un rilevatore) e rimanda a un testo di base per il resto.
+
+\section{Qubit, circuiti e misura}
+Lo stato di $n$ qubit è un vettore di norma unitaria $\ket{\psi}\in\mathbb{C}^{2^n}$, e un circuito è una sequenza di porte unitarie applicate a questo stato. In questa tesi compaiono le rotazioni su un qubit $R_Y(\theta)=e^{-i\theta Y/2}$, $R_Z(\theta)$ e $R_X(\theta)$, la porta a due qubit $\mathrm{CNOT}$ e la rotazione $\mathrm{IsingZZ}(\theta)=e^{-i\theta Z\otimes Z/2}$. Misurando un osservabile $O$ si ottiene in media il valore $\braket{\psi|O|\psi}$. I classificatori usati più avanti restituiscono il valore atteso dell'operatore di Pauli $Z$ sul primo qubit, $\braket{Z_0}$, che è compreso tra $-1$ e $1$.
+
+\paragraph{Codifica dei dati.} Le feature entrano nel circuito con l'\emph{angle embedding}. Ogni feature viene standardizzata, trasformata in un angolo $\theta_j=\pi\tanh(z_j/s)$ e usata in una rotazione $R_Y(\theta_j)$ sul qubit $j$. Di conseguenza il numero di qubit è uguale al numero di feature.
+
+\section{Algoritmi variazionali}
+In un algoritmo variazionale un circuito con parametri $U(\boldsymbol{\theta})$ viene eseguito sul dispositivo quantistico, mentre un ottimizzatore classico aggiorna i parametri $\boldsymbol{\theta}$ in base al risultato. I due passi si ripetono fino a convergenza.
+
+\paragraph{Variational Quantum Eigensolver (VQE).} Il VQE~\cite{peruzzo2014vqe} cerca lo stato fondamentale di una Hamiltoniana $H$ minimizzando l'energia $E(\boldsymbol\theta)=\braket{\psi(\boldsymbol\theta)|H|\psi(\boldsymbol\theta)}$. I classificatori chiamati ``VQE-inspired'' in questa tesi usano lo stesso tipo di circuito (\emph{StronglyEntanglingLayers}), ma lo addestrano a minimizzare un'entropia incrociata. Del VQE originale hanno quindi preso l'architettura e non l'algoritmo.
+
+\paragraph{QAOA.} Il Quantum Approximate Optimization Algorithm~\cite{farhi2014qaoa} applica per $p$ volte un operatore di costo $e^{-i\gamma H_C}$ seguito da un operatore di mixing $e^{-i\beta\sum_j X_j}$. I classificatori ``QAOA-inspired'' seguono lo stesso schema, con strati di costo $\mathrm{IsingZZ}$ e mixer $R_X$ i cui angoli vengono addestrati.
+
+\paragraph{Variational Quantum Simulation (VQS).} La VQS approssima l'evoluzione nel tempo di uno stato restando dentro la famiglia di stati $\ket{\psi(\boldsymbol\theta)}$ che il circuito può rappresentare. Dal principio variazionale di McLachlan si ricava il sistema lineare
+\begin{equation}
+  \sum_j M_{ij}\,\dot\theta_j = V_i,\qquad
+  M_{ij}=\mathrm{Re}\,\braket{\partial_i\psi|\partial_j\psi},
+  \label{eq:mclachlan}
+\end{equation}
+in cui $M$ coincide, a meno di un fattore, con il tensore metrico quantistico. Nell'evoluzione in \emph{tempo immaginario}, che porta lo stato verso il fondamentale di $H$, si ha $V_i=-\tfrac12\,\partial_i E$~\cite{mcardle2019imaginary}. Con un passo di discretizzazione $\Delta t$ l'aggiornamento diventa
+\begin{equation}
+  \boldsymbol\theta_{k+1}=\boldsymbol\theta_k-\tfrac{\Delta t}{2}\,M^{-1}\nabla E(\boldsymbol\theta_k),
+  \label{eq:vqs}
+\end{equation}
+cioè una discesa del gradiente in cui la direzione viene corretta dalla metrica, nota come \emph{quantum natural gradient}~\cite{stokes2020qng}. Il segno meno è importante. Con il segno più l'energia aumenta invece di diminuire, ed è proprio questo l'errore presente nell'implementazione di partenza (sezione~\ref{sec:revisione}).
+
+\section{Kernel quantistici}
+Un kernel quantistico di fedeltà misura quanto due campioni sono simili confrontando gli stati in cui vengono codificati~\cite{havlicek2019kernel}:
+\begin{equation}
+  K_Q(x,x')=\left|\braket{\psi(x)|\psi(x')}\right|^2,\qquad \ket{\psi(x)}=U_\phi(x)\ket{0}^{\otimes n}.
+\end{equation}
+Un kernel di questo tipo si può usare in qualsiasi metodo basato su kernel, per esempio in una One-Class SVM. Per capire se un kernel quantistico porta qualcosa in più rispetto a un kernel classico $K_C$, Huang et al.~\cite{huang2021power} definiscono la \emph{geometric difference}
+\begin{equation}
+  g_{CQ}=\sqrt{\lambda_{\max}\!\left(K_C^{-1/2}K_QK_C^{-1/2}\right)},\qquad \mathrm{Tr}\,K_C=\mathrm{Tr}\,K_Q=N.
+\end{equation}
+Se $g_{CQ}$ è vicino a 1 il kernel classico riesce già a descrivere la geometria di quello quantistico. Un valore alto è necessario per avere un vantaggio, ma da solo non basta a garantirlo. Va ricordato anche che, al crescere del numero di qubit, i valori del kernel fuori dalla diagonale tendono a concentrarsi intorno a uno stesso valore, e il kernel distingue sempre peggio i campioni~\cite{thanasilp2024concentration}.
+
+\section{Un limite di principio}
+Supponiamo che tutta l'informazione su un fenomeno sia contenuta in dati classici già misurati. Qualsiasi elaborazione quantistica di quei dati prende il record misurato e restituisce una decisione con una certa probabilità, e una procedura classica con accesso a numeri casuali può produrre la stessa distribuzione di decisioni. Per questo l'elaborazione quantistica non può ottenere tassi di errore migliori di quelli che una classica può raggiungere in linea di principio~\cite{qspectra2026}. Può essere più veloce, ma non sa niente di più. Il limite è formalizzato nel lavoro del relatore (capitolo~\ref{cap:relatore}) ed è utile per leggere i risultati del capitolo~\ref{cap:risultati}.
+
+\section{Valutare un rilevatore tenendo sotto controllo il rischio}
+\paragraph{AUROC.} L'area sotto la curva ROC è la probabilità che un campione malevolo riceva un punteggio più alto di uno benigno. Non dipende dalla soglia, e proprio per questo non dice quanti attacchi vengono rilevati quando si accetta un certo numero di falsi allarmi.
+
+\paragraph{Test di DeLong.} Quando due modelli sono valutati sugli stessi campioni, le loro AUROC si confrontano con il test di DeLong~\cite{delong1988}, che stima varianze e covarianza delle due aree a partire dai punteggi dei singoli campioni.
+
+\paragraph{Rilevamento a falso allarme fissato.} In un sistema di sicurezza interessa soprattutto quanti attacchi si rilevano con un tasso di falsi allarmi $\alpha$ deciso in anticipo, per esempio \SI{1}{\percent} o \SI{0.1}{\percent}.
+
+\paragraph{Soglia conforme.} Siano $s_{(1)}\le\dots\le s_{(n)}$ i punteggi ordinati di $n$ campioni benigni tenuti da parte per la calibrazione. La soglia
+\begin{equation}
+  h=s_{(k)},\qquad k=\lceil (n+1)(1-\alpha)\rceil,
+\end{equation}
+assicura un falso allarme non superiore ad $\alpha$, purché i campioni di calibrazione e quelli di test siano scambiabili~\cite{vovk2005conformal}. Se $k>n$ la soglia non si può calcolare, e quindi per $\alpha=\SI{1}{\percent}$ servono almeno 99 campioni benigni di calibrazione.
+
+\paragraph{Limite superiore del falso allarme.} Se su $n$ campioni benigni indipendenti si osservano $f$ falsi allarmi, il limite superiore unilaterale di Clopper-Pearson al \SI{95}{\percent} dice se il falso allarme si può considerare certificato sotto $\alpha$. Anche senza alcun falso allarme servono almeno 299 campioni per certificare l'\SI{1}{\percent} e \num{2995} per lo \SI{0.1}{\percent}.

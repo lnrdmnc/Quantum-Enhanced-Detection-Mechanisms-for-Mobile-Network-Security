@@ -1,0 +1,19 @@
+\chapter{Conclusioni}\label{cap:conclusioni}
+
+\todo{cappello del capitolo}
+% Suggerimento per il cappello: una o due frasi che riprendono la domanda di
+% ricerca e annunciano risposta, lezioni sul metodo, limiti e sviluppi futuri.
+
+\section{Risposta alla domanda di ricerca}
+La tesi voleva capire se i rilevatori quantistici proposti per la sicurezza delle reti wireless funzionano su misure RF reali, con il falso allarme sotto controllo, e come si comportano rispetto a modelli classici di complessità simile.
+
+Per i modelli quantistici simulati che lavorano su dati già misurati la risposta è no. Con dati reali e divisione per file nessun modello quantistico supera quelli classici. Nel caso più difficile trovato, il jamming debole a \SI{5}{GHz}, il miglior modello quantistico, un kernel a 7 qubit con AUROC \num{0.874}, resta sotto la Random Forest (\num{0.979}) e sotto i rilevatori one-class classici, e le differenze sono statisticamente significative. Il risultato non dipende da quali modelli sono stati scelti. Una volta che il segnale è stato digitalizzato l'informazione a disposizione è quella, e un'elaborazione quantistica non può migliorare la qualità della decisione (capitolo~\ref{cap:relatore}).
+
+\section{Cosa si impara sul metodo}
+Buona parte del lavoro è servita a capire perché i primi risultati erano troppo buoni, e da questo vengono alcune indicazioni che valgono anche fuori da questo caso. Conviene dividere i dati per file o per sessione e non per riga, controllando sempre quante righe di test compaiono anche in training. Bisogna verificare che la finestra di osservazione contenga davvero il fenomeno che si vuole rilevare. I canali lontani dall'attacco sono un buon controllo per scoprire se il modello sta imparando differenze tra sessioni. Accanto all'AUROC va riportato il rilevamento a falso allarme fissato, con soglie conformi e un limite superiore certificato. Infine, i modelli quantistici vanno confrontati con modelli classici di dimensione simile, sugli stessi dati e con test statistici appaiati.
+
+\section{Limiti}
+I modelli quantistici sono stati tutti simulati senza rumore, e su hardware reale potrebbero solo andare peggio. Le feature a disposizione sono statistiche calcolate dal ricevitore e non campioni IQ, quindi parte dell'informazione sul segnale si perde già dentro la scheda Wi-Fi. Nel caso del jamming debole i positivi vengono da 28 file e le finestre di uno stesso file sono correlate, per cui gli intervalli di confidenza riportati sono troppo stretti. Nei dataset non c'è jamming registrato in ambiente reale, e il caso più realistico è rimasto fuori dalla valutazione. Gli scenari 5G del lavoro di partenza, cioè SSB falsi e attacchi al RACH, non hanno un equivalente nei dati reali usati. Infine, i modelli già presenti sul server non sono stati rivalutati con la divisione per file.
+
+\section{Sviluppi futuri}
+Il primo passo sarebbe raccogliere dati migliori: jamming registrato in ambiente reale, con sessioni benigne e malevole alternate, e campioni IQ oltre alle statistiche del ricevitore. Per il jamming debole servirebbero più file e più ripetizioni a bassa potenza, e intervalli di confidenza calcolati raggruppando le finestre dello stesso file. I modelli già presenti sul server, cioè gli autoencoder e il VQS-AD, andrebbero rivalutati con la divisione per file e con la stessa pipeline. Infine resta da capire se il vantaggio nell'acquisizione mostrato da Q-RESONANCE possa esistere anche con il rumore termico tipico della radiofrequenza, per esempio con ricevitori raffreddati o con convertitori da microonde a ottico, e quale problema di sicurezza wireless rispetti i requisiti indicati da Q-SPECTRA.
