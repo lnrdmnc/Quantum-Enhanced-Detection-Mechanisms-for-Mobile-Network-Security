@@ -1,6 +1,5 @@
-\chapter*{Sommario}
-\addcontentsline{toc}{chapter}{Sommario}
-
+%\selectlanguage{italian}
+\begin{abstract}
 Le reti wireless possono essere disturbate al livello fisico da un dispositivo che trasmette energia sui canali in uso, il cosiddetto \emph{jamming}. Per rilevare questi attacchi sono stati proposti di recente anche modelli basati su circuiti quantistici variazionali, provati però quasi sempre su dati sintetici. Questa tesi parte da uno di questi lavori, che usa la Variational Quantum Simulation per distinguere segnali RF benigni e malevoli, e verifica se il metodo funziona anche su misure reali, valutate con attenzione al numero di falsi allarmi.
 
 Rileggendo l'implementazione originale sono stati trovati alcuni errori, tra cui un segno sbagliato nell'aggiornamento dei parametri della VQS, e si è visto che i dati sintetici si separano con una sola soglia. Il lavoro è proseguito quindi su dataset pubblici di spectral scan Wi-Fi registrati in laboratorio. Per confrontare i modelli nelle stesse condizioni è stata scritta una pipeline comune, con divisione dei dati per file e soglie calibrate per un falso allarme prefissato.
@@ -8,3 +7,4 @@ Rileggendo l'implementazione originale sono stati trovati alcuni errori, tra cui
 Sui dati reali sono venuti fuori quattro problemi di valutazione che fanno sembrare i modelli migliori di quanto siano. Il primo è la memorizzazione: con la divisione casuale per riga il \num{97.2}\% delle righe di test compare identico nel training. Il secondo riguarda le finestre di osservazione, che in un caso non contengono il canale disturbato. Il terzo sono le differenze tra le sessioni di registrazione, che i modelli imparano al posto del jamming. Il quarto è che le soglie calcolate in camera schermata producono moltissimi falsi allarmi in un ambiente reale. Tolti questi effetti, il rilevamento è quasi sempre perfetto. L'unico caso davvero difficile trovato è il jamming debole a \SI{5}{GHz}, con \SI{0}{dBm} di potenza a \SI{60}{cm} di distanza.
 
 In questo caso, con lo stesso rischio e lo stesso numero di osservazioni, nessun modello quantistico simulato arriva ai modelli classici. La Random Forest raggiunge un AUROC di \num{0.979}, un kernel quantistico \num{0.874} e un classificatore variazionale \num{0.652}. Il risultato si spiega con un principio generale: dopo che il segnale è stato misurato e digitalizzato, un'elaborazione quantistica non può ricavare informazione che nella misura non c'è. Nell'ultima parte i risultati vengono messi in relazione con l'analisi del relatore su quando il calcolo quantistico può dare un vantaggio, analisi che sposta l'attenzione dall'elaborazione dei dati al modo in cui vengono acquisiti (\emph{quantum sensing}).
+\end{abstract}

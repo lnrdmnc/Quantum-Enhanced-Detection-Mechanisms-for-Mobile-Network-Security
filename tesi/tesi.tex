@@ -1,0 +1,133 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% PREAMBOLO DEL DOCUMENTO %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[a4paper,11pt,oneside,top=3cm,bottom=3cm,left=3.5cm,right=3.5cm,openright,reqno,table]{book}
+
+% openany - fa iniziare i capitoli direttamente nella pagina successiva
+% openright - fa iniziare i capitoli nella prima pagina destra disponibile 
+% fleqn  - allinea le formule a sinistra anzichè centrarle
+% leqno - dispone la numerazione delle formule sulla sinistra o destra
+% reqno - dispone la numerazione delle formule sulla destra
+%
+\usepackage{packages}
+% Per non appesantire troppo questo file
+% quasi tutti i pacchetti usati sono salvati in packages.sty
+%
+
+\definecolor{gray50}{gray}{.5}
+\definecolor{gray40}{gray}{.6}
+\definecolor{gray30}{gray}{.7}
+\definecolor{gray20}{gray}{.8}
+\definecolor{gray10}{gray}{.9}
+\definecolor{gray05}{gray}{.95}
+\definecolor{armygreen}{rgb}{0.29, 0.33, 0.13}
+\definecolor{arsenic}{rgb}{0.23, 0.27, 0.29}
+\definecolor{bluegray}{rgb}{0.4, 0.6, 0.8}
+\usepackage{tcolorbox}
+\newtcolorbox{findingbox1}{
+	colback=gray!5,
+	colframe=arsenic,
+	boxrule=0.4mm,
+	left=1.5mm,
+	right=1.5mm,
+	top=1.5mm,
+	bottom=1.5mm,
+	fonttitle=\bfseries,
+	title={Obiettivi della tesi}
+}
+
+\usepackage{mdframed}
+\usepackage{fontawesome}
+
+\newcommand{\keyfindingsone}[1]{ %
+    \vspace{5pt} %
+    \noindent\fcolorbox{arsenic}{gray10}{%
+        \parbox{0.97\linewidth}{% 
+          \textbf{\faKey\ Obiettivo 1.} %
+        }%
+    }%
+    \vspace{5pt} %
+}%
+
+\linespread{1.5}
+
+% Pacchetti e comandi aggiunti per i capitoli della tesi
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,},group-separator={.},group-minimum-digits=4}
+\usepackage{braket}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[DA FARE: #1]}}}
+\theoremstyle{plain}
+\newtheorem{definizione}{Definizione}[chapter]
+\newtheorem{proposizione}{Proposizione}[chapter]
+% Per avere la parola BOZZA scritta su tutte le pagine
+
+% funziona solo in modalità PS
+% Invece per i PDF ho risolto così:
+% pdftk tesi.pdf background bozza.pdf output tesi_bozza.pdf
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%   DOCUMENTO VERO E PROPRIO    %
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+% FRONTESPIZIO %
+\include{frontmatter/frontespazio}
+%
+
+\frontmatter
+% quello che segue è in numerazione romana e i capitoli non verranno numerati
+% se non si vuole che compaia il numero di pagina basta usare il comando:
+%\nonumber
+
+% RINGRAZIAMENTI %
+\include{frontmatter/ringraziamenti}
+% SOMMARIO %
+\cleardoublepage
+\include{frontmatter/sommario}
+% INDICI %
+\include{frontmatter/indici}
+% GLOSSARIO
+%\include{frontmatter/glossario}
+% per aggiornarlo si deve eseguire da terminale:
+% makeindex -s myDoc.ist -t myDoc.alg -o myDoc.acr myDoc.acn
+% per inserire una voce nell'elenco:
+% \newglossaryentry{voce_etichetta}{name={voce}, description={descrizione}}
+% se non compare direttamente nel testo va inizializzata con:
+% \glsadd{voce_etichetta}
+% oppure se viene richiamata all'interno del testo:
+% \gls{voce_etichetta}
+% SIMBOLI E NOTAZIONI %
+\include{frontmatter/simboli}
+\include{frontmatter/tabelle}
+% per aggiornarlo si deve eseguire da terminale:
+% makeindex -s myDoc.ist -t myDoc.glg -o myDoc.gls myDoc.glo
+% per inserire una voce nell'elenco:
+% \newglossaryentry{voce_etichetta}{name={voce}, description={descrizione}}
+% se non compare direttamente nel testo va inizializzata con:
+% \glsadd{voce_etichetta}
+% oppure se viene richiamata all'interno del testo:
+% \gls{voce_etichetta}
+
+\mainmatter
+% quello che segue sarà in numerazione araba e i capitoli verranno numerati
+%\part{Studio iniziale}
+% CAPITOLI
+\include{capitoli/introduzione}
+\include{capitoli/wireless}
+\include{capitoli/attacchi}
+\include{capitoli/fondamenti}
+\include{capitoli/sviluppo}
+\include{capitoli/analisi}
+\include{capitoli/osservazioni}
+\include{capitoli/conclusioni}
+\appendix
+\include{capitoli/appendice_errori}
+\include{capitoli/appendice_riproducibilita}
+%\part{Impatto ambientale}
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\bibname}
+\bibliographystyle{ieeetr}
+\bibliography{bibliografia}
+\backmatter
+\include{backmatter/ringraziamenti}
+\end{document}
