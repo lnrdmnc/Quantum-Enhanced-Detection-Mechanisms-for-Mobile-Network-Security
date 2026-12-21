@@ -1,0 +1,43 @@
+{
+  "m_grid": [
+    1,
+    2,
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64
+  ],
+  "n_phi": 5,
+  "windows": [
+    1,
+    8
+  ],
+  "alpha": 0.01,
+  "target": 0.95,
+  "max_jam_reports": 400,
+  "neg_per_file": 160,
+  "n_folds": 5,
+  "smoke": false,
+  "channels": [
+    5180,
+    5200,
+    5220,
+    5240,
+    5260,
+    5280,
+    5300,
+    5320,
+    5745,
+    5765,
+    5785,
+    5805,
+    5825,
+    5845
+  ],
+  "negatives": "report al canale f delle sessioni con jammer a 2,4 GHz",
+  "protocol": "5 fold per file sui negativi, soglia quantile 99%"
+}

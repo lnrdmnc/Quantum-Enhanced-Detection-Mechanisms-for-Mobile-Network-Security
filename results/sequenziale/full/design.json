@@ -1,0 +1,25 @@
+{
+  "seed": 42,
+  "smoke": false,
+  "cap_per_stratum": 400,
+  "max_rows": 5000,
+  "target_arls": [
+    500,
+    2000
+  ],
+  "kappa_q": [
+    0.9,
+    0.99
+  ],
+  "fields": [
+    "max_magnitude",
+    "base_pwr_db",
+    "rssi",
+    "relpwr_db",
+    "avgpwr_db"
+  ],
+  "scan_mode": "active",
+  "split": "sha256_file_content_50_25_25",
+  "unit": "report (riga), non secondi",
+  "concatenation": false
+}

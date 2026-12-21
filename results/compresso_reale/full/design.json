@@ -1,0 +1,28 @@
+{
+  "m_grid": [
+    1,
+    2,
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48,
+    64
+  ],
+  "n_phi": 5,
+  "windows": [
+    1,
+    8
+  ],
+  "alpha": 0.01,
+  "target": 0.95,
+  "max_jam_reports": 400,
+  "smoke": false,
+  "representation": [
+    "lin_mW",
+    "dB"
+  ],
+  "protocol": "LOFO sui 10 benigni in camera, soglia quantile 99%"
+}

@@ -1,0 +1,21 @@
+{
+  "rows": 83160,
+  "files": 2280,
+  "channels": [
+    5180,
+    5200,
+    5220,
+    5240,
+    5260,
+    5280,
+    5300,
+    5320,
+    5745,
+    5765,
+    5785,
+    5805,
+    5825,
+    5845
+  ],
+  "note": "negativi = sessioni con jammer a 2,4 GHz; 5 fold per file; fpr non certificato"
+}

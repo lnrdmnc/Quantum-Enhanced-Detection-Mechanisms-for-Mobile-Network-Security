@@ -1,0 +1,8 @@
+{
+  "files": 1897,
+  "excluded": 0,
+  "unit": "report",
+  "concatenation": false,
+  "lorden_delay_valid_only_if_attack_from_first_row": true,
+  "stops": []
+}

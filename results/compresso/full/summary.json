@@ -1,0 +1,15 @@
+{
+  "rows": 3780,
+  "fpr_max": {
+    "energia": 0.0118,
+    "filtro_adattato_oracolo": 0.018,
+    "glrt": 0.01275
+  },
+  "fpr_up_max": {
+    "energia": 0.013135038557470217,
+    "filtro_adattato_oracolo": 0.023701624182150972,
+    "glrt": 0.014133807395436099
+  },
+  "data": "simulati",
+  "quantum_side": "non definito: solo m_C*"
+}

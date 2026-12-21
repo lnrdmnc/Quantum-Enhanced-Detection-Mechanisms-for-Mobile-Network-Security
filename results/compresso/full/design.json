@@ -1,0 +1,40 @@
+{
+  "N": 56,
+  "alpha": 0.01,
+  "target_pd": 0.95,
+  "sigma": 1.0,
+  "m_grid": [
+    2,
+    4,
+    6,
+    8,
+    10,
+    12,
+    16,
+    20,
+    24,
+    28,
+    32,
+    40,
+    48,
+    56
+  ],
+  "snrs": [
+    4,
+    6,
+    8,
+    10,
+    14,
+    20
+  ],
+  "jammers": {
+    "tono_singolo": 1,
+    "banda_stretta_8": 8,
+    "banda_piena_56": 56
+  },
+  "n_phi": 5,
+  "n_h0": 20000,
+  "n_h1": 2000,
+  "seed": 2026,
+  "note": "spettri simulati con i parametri ath9k HT20; nessun dato del dataset"
+}
