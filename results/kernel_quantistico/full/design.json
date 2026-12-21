@@ -1,0 +1,48 @@
+{
+  "m_grid": [
+    2,
+    4,
+    8
+  ],
+  "n_phi": 2,
+  "W": 8,
+  "alpha": 0.01,
+  "n_folds": 5,
+  "max_train": 600,
+  "nu": 0.05,
+  "smoke": false,
+  "channels": [
+    2412,
+    2417,
+    2422,
+    2427,
+    2432,
+    2437,
+    2442,
+    2447,
+    2452,
+    2457,
+    2462,
+    5180,
+    5200,
+    5220,
+    5240,
+    5260,
+    5280,
+    5300,
+    5320,
+    5745,
+    5765,
+    5785,
+    5805,
+    5825,
+    5845
+  ],
+  "negatives": "2,4 GHz: benigni in camera; 5 GHz: sessioni con jammer a 2,4 GHz",
+  "detectors": [
+    "qk_entangled",
+    "qk_separabile",
+    "rbf",
+    "energia"
+  ]
+}

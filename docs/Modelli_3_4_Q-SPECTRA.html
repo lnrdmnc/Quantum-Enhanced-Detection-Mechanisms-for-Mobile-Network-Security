@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Implementazione dei modelli 3 e 4 di Q-SPECTRA v0.1</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm 22mm 20mm; }
+  body { font-family: "Palatino", "Palatino Linotype", "Book Antiqua", Georgia, serif; font-size: 11pt; line-height: 1.45; color: #111; }
+  h1 { font-size: 18pt; margin: 0 0 4pt 0; }
+  .sub { color: #444; margin-bottom: 14pt; }
+  h2 { font-size: 13.5pt; margin: 18pt 0 6pt 0; border-bottom: 1px solid #999; padding-bottom: 2pt; }
+  h2, h3 { break-after: avoid; page-break-after: avoid; } table, figure { break-inside: avoid; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 4pt 0; }
+  p { margin: 0 0 7pt 0; text-align: justify; }
+  .eq { text-align: center; margin: 6pt 0 8pt 0; font-style: italic; }
+  table { border-collapse: collapse; margin: 6pt auto 10pt auto; font-size: 10pt; }
+  th, td { border-top: 1px solid #bbb; border-bottom: 1px solid #bbb; padding: 3pt 7pt; text-align: left; vertical-align: top; }
+  th { background: #f0f0f0; }
+  td.n, th.n { text-align: right; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 9.3pt; }
+  .box { border: 1px solid #999; background: #f7f7f7; padding: 7pt 9pt; margin: 8pt 0; }
+  ul, ol { margin: 0 0 8pt 0; padding-left: 18pt; }
+  li { margin-bottom: 3pt; }
+  figure { margin: 8pt 0; text-align: center; }
+  figure img { width: 100%; }
+  .caption { text-align: center; font-size: 9.5pt; color: #333; margin-top: -4pt; margin-bottom: 10pt; }
+</style>
+</head>
+<body>
+
+<h1>Implementazione dei modelli 3 e 4 di Q-SPECTRA v0.1</h1>
+<div class="sub">Rilevamento spettrale compresso e rilevamento sequenziale<br>
+Leonardo Monaco, nota per il relatore. Versione 4, 18 dicembre 2026: entrambi i modelli eseguiti, con le decisioni prese con il relatore, la diagnosi dei file a 5 GHz, il nuovo calcolo a 5 GHz e la versione quantistica dei due modelli.</div>
+
+<h2>1. Da dove si parte</h2>
+<p>La relazione Q-SPECTRA v0.1 formula il problema in cinque modi. Confrontando la relazione con gli output archiviati nella cartella <code>evidence/</code> del manoscritto Q-SPECTRA, prima di questo lavoro la situazione era questa.</p>
+<table>
+<tr><th>#</th><th>Formulazione</th><th>Stato prima</th><th>Stato ora</th></tr>
+<tr><td>1</td><td>Jamming debole e limite di osservabilità</td><td>Eseguita (v0.1 e successive; notebook 62 e 63 della tesi)</td><td>Invariato</td></tr>
+<tr><td>2</td><td>Correlazioni di ordine superiore e kernel quantistico</td><td>Eseguita (v0.1.1, v0.2, v0.2.1, v0.2.2)</td><td>Invariato</td></tr>
+<tr><td>3</td><td>Rilevamento spettrale compresso</td><td>Non implementata: il notebook v0.1 varia solo il numero di report</td><td><b>Eseguita</b> in simulazione e su spettri reali QCA9880 (sezione 4)</td></tr>
+<tr><td>4</td><td>Rilevamento sequenziale</td><td>Non implementata: E5 si ferma con <code>STOP_ONSET_AND_CLOCK_NOT_VERIFIED</code></td><td><b>Eseguita</b> in forma ridotta sull'active scan reale (sezione 3)</td></tr>
+<tr><td>5</td><td>Sensing quantistico (Helstrom, modello termico, entanglement)</td><td>Eseguita (v0.4.1, v0.4.2, v0.4.3), poi Q-RESONANCE</td><td>Invariato</td></tr>
+</table>
+<p>Per le formulazioni 3 e 4 ho scritto il modello matematico come codice indipendente dai dati, l'ho verificato contro risultati teorici noti e poi l'ho eseguito sui dati del server. La sezione 5 aggiunge una versione quantistica dei due modelli come confronto. La sezione 7 riporta le decisioni prese con il relatore sulle domande della versione precedente.</p>
+
+<h2>2. Cosa c'è nei file grezzi QCA9880</h2>
+<p>Nella prima versione di questa nota il modello 3 risultava non applicabile, perché il CSV del dataset RF Jamming ha solo otto grandezze riassuntive per report e nessun bin FFT. Sul server però, accanto ai CSV del corpus QCA9880 (<code>*_background_processed</code>), ci sono i dump binari originali dello spectral scan (<code>*_background</code>). Ho scritto un lettore per il loro formato (<code>qdetect/ath10k.py</code>, record TLV di tipo 3 da 90 byte: 26 byte di intestazione e 64 bin). Il risultato:</p>
+<ul>
+<li><b>i bin ci sono:</b> 64 per report, con esponente e guadagno, da cui si ricava la potenza per bin in dBm con la stessa formula di <code>fft_eval</code>;</li>
+<li><b>i dump coincidono con i CSV:</b> per ogni campo dell'intestazione il confronto con il CSV processato dà il 100% di righe uguali, sulle cartelle ht20, ht40 e vht80;</li>
+<li><b>c'è un orologio:</b> ogni report porta il TSF della scheda in microsecondi. Un file copre circa 2,64 s, scansiona 25 canali in blocchi contigui (circa 481 report per canale) e dentro un blocco i report arrivano ogni 212 µs;</li>
+<li><b>ht40 e vht80 sono in realtà scansioni a 20 MHz:</b> anche in quelle cartelle il campo della larghezza di canale vale 22, cioè 20 MHz. I nomi delle cartelle descrivono la configurazione dell'interfaccia, non quella dello spectral scan.</li>
+</ul>
+<p>Il TSF non risolve del tutto il problema del modello 4: nei file di jamming il jammer è acceso per tutta la durata, quindi l'istante di inizio dell'attacco resta ignoto anche con un orologio.</p>
+
+<h2>3. Modello 4: rilevamento sequenziale</h2>
+
+<h3>3.1 Formulazione</h3>
+<p>Sia <i>&nu;</i> l'istante in cui inizia l'attacco e sia <i>&tau;</i> = inf{<i>t</i> : <i>S<sub>t</sub></i> &ge; <i>h</i>} il tempo di arresto di una statistica <i>S<sub>t</sub></i>. Come nella relazione, si usa il criterio di Lorden: si minimizza il ritardo peggiore</p>
+<div class="eq">sup<sub>&nu;</sub> ess sup E<sub>&nu;</sub>[(&tau; &minus; &nu; + 1)<sup>+</sup> | F<sub>&nu;&minus;1</sub>]</div>
+<p>con il vincolo E<sub>&infin;</sub>[&tau;] &ge; &gamma; sul tempo medio fino al primo falso allarme (ARL). Dati gli incrementi <i>l<sub>t</sub></i>, le due statistiche implementate sono</p>
+<div class="eq">CUSUM: &nbsp; W<sub>t</sub> = max(0, W<sub>t&minus;1</sub> + l<sub>t</sub>), &nbsp; W<sub>0</sub> = 0 &nbsp;&nbsp;&nbsp;&nbsp; Shiryaev-Roberts: &nbsp; R<sub>t</sub> = (1 + R<sub>t&minus;1</sub>) e<sup>l<sub>t</sub></sup>, &nbsp; R<sub>0</sub> = 0</div>
+<p>Come confronto c'è il rilevatore riga per riga (Shewhart), che dà l'allarme appena un singolo report supera una soglia. Se il CUSUM non fa meglio di Shewhart allo stesso ARL, accumulare evidenza nel tempo non serve.</p>
+
+<h3>3.2 Cosa si misura senza violare lo STOP di E5</h3>
+<p>Lo STOP del notebook v0.1 ha tre motivi: non ci sono tempi fisici verificati, non c'è l'istante di inizio dell'attacco e non si possono concatenare file diversi. L'implementazione rispetta tutti e tre i vincoli.</p>
+<ul>
+<li><b>ARL in report, senza concatenare.</b> Ogni file benigno viene percorso da solo e gli allarmi si contano con ripartenza. Il limite inferiore dell'ARL si ottiene dall'intervallo esatto di Garwood: ARL<sub>inf</sub> = passi / (&chi;<sup>2</sup><sub>0,95; 2(a+1)</sub>/2), con <i>a</i> il numero di allarmi.</li>
+<li><b>Ritardo di Lorden dalla prima riga.</b> Per il CUSUM il caso peggiore del criterio di Lorden è quello in cui la statistica vale 0 all'inizio dell'attacco: W non è mai negativo, e un valore iniziale più alto può solo anticipare l'allarme. Su un file che comincia con il jammer già acceso, il ritardo contato dalla prima riga è quindi la quantità di Lorden, misurata in report. Per Shiryaev-Roberts questo non vale.</li>
+<li><b>Quello che resta escluso:</b> ritardi in secondi sul dataset RF Jamming (il CSV non ha tempi), transizioni reali da benigno a jamming e indipendenza tra file della stessa sessione.</li>
+</ul>
+<p>Anche senza nessun falso allarme, per certificare ARL &ge; &gamma; al 95% servono circa 3&gamma; report benigni di calibrazione (2995 per &gamma; = 1000).</p>
+
+<h3>3.3 Verifica del codice</h3>
+<p>Il modulo è <code>qdetect/sequential.py</code>, con 10 test in <code>tests/test_sequential.py</code>. Il controllo principale confronta il CUSUM gaussiano simulato (N(0,1) contro N(1,1), incrementi <i>x<sub>t</sub></i> &minus; 1/2) con le approssimazioni di Siegmund</p>
+<div class="eq">ARL<sub>0</sub> &asymp; (e<sup>b</sup> &minus; b &minus; 1)/(&delta;<sup>2</sup>/2), &nbsp;&nbsp; ADD &asymp; (e<sup>&minus;b</sup> + b &minus; 1)/(&delta;<sup>2</sup>/2), &nbsp;&nbsp; b = h + 1,166&delta;</div>
+<table>
+<tr><th class="n">Soglia h</th><th class="n">ARL<sub>0</sub> simulato</th><th class="n">ARL<sub>0</sub> Siegmund</th><th class="n">Ritardo simulato</th><th class="n">Ritardo Siegmund</th></tr>
+<tr><td class="n">2</td><td class="n">38,0 &plusmn; 1,1</td><td class="n">39,1</td><td class="n">4,45 &plusmn; 0,05</td><td class="n">4,42</td></tr>
+<tr><td class="n">4</td><td class="n">334,9 &plusmn; 10,1</td><td class="n">338,1</td><td class="n">8,49 &plusmn; 0,09</td><td class="n">8,34</td></tr>
+<tr><td class="n">6</td><td class="n">2500 &plusmn; 135</td><td class="n">2573</td><td class="n">12,49 &plusmn; 0,11</td><td class="n">12,33</td></tr>
+</table>
+<div class="caption">Tabella 1. CUSUM gaussiano con &delta; = 1: simulazione (media &plusmn; errore standard) contro le formule di Siegmund.</div>
+<p>Con 300 sequenze corte da 500 passi, valutate senza concatenarle, la stima dell'ARL a <i>h</i> = 4 è 340, con limite inferiore al 95% pari a 314, contro un valore teorico di 338.</p>
+
+<h3>3.4 Esecuzione sull'active scan reale</h3>
+<p>Il notebook <code>70_rilevamento_sequenziale.ipynb</code> usa l'active scan del dataset RF Jamming con le regole del notebook 60: split per hash del contenuto del file (50/25/25), al massimo 400 file per strato e 5000 righe per file. Sul test restano 197 file benigni e 262 file di jamming. Il punteggio per report è la distanza di Mahalanobis (Ledoit-Wolf) sulle cinque feature <i>core</i>, stimata sui benigni di rumore di fondo in camera (<i>floor</i>) del training. Gli incrementi del CUSUM sono <i>d</i><sup>2</sup><sub>t</sub> &minus; &kappa;, con &kappa; al quantile 0,90 o 0,99 dei <i>d</i><sup>2</sup> di training; la soglia è calibrata sui file <i>floor</i> di calibrazione sul limite inferiore dell'ARL. I benigni con traffico di fondo (<i>background</i>) non entrano mai nella stima e servono come controllo fuori distribuzione.</p>
+
+<table>
+<tr><th>Rilevatore</th><th class="n">ARL obiettivo</th><th class="n">ARL test, floor</th><th class="n">ARL test, background</th></tr>
+<tr><td>CUSUM, &kappa; = q<sub>0,90</sub></td><td class="n">500</td><td class="n">524</td><td class="n">91</td></tr>
+<tr><td>CUSUM, &kappa; = q<sub>0,99</sub></td><td class="n">500</td><td class="n">559</td><td class="n">202</td></tr>
+<tr><td>Shewhart</td><td class="n">500</td><td class="n">555</td><td class="n">205</td></tr>
+<tr><td>CUSUM, &kappa; = q<sub>0,90</sub></td><td class="n">2000</td><td class="n">2220</td><td class="n">320</td></tr>
+<tr><td>CUSUM, &kappa; = q<sub>0,99</sub></td><td class="n">2000</td><td class="n">2155</td><td class="n">240</td></tr>
+<tr><td>Shewhart</td><td class="n">2000</td><td class="n">2249</td><td class="n">255</td></tr>
+</table>
+<div class="caption">Tabella 2. ARL misurato sul test (in report), 515.000 report <i>floor</i> e 470.000 <i>background</i>.</div>
+
+<table>
+<tr><th>Attacco</th><th class="n">CUSUM q<sub>0,90</sub></th><th class="n">CUSUM q<sub>0,99</sub></th><th class="n">Shewhart</th></tr>
+<tr><td>rumore gaussiano, &minus;40 dBm</td><td class="n">304 (504)</td><td class="n">522 (642)</td><td class="n">839 (1051), 44% mancati</td></tr>
+<tr><td>tono singolo, &minus;40 dBm</td><td class="n">90 (137)</td><td class="n">248 (517), 5% mancati</td><td class="n">1421 (2536), 5% mancati</td></tr>
+<tr><td>rumore gaussiano, &minus;10 dBm</td><td class="n">19 (23)</td><td class="n">2 (3)</td><td class="n">7,5 (86)</td></tr>
+<tr><td>tono singolo, &minus;10 dBm</td><td class="n">11 (13)</td><td class="n">1 (2)</td><td class="n">1 (2)</td></tr>
+<tr><td>0 e 10 dBm, entrambe le forme d'onda</td><td class="n">da 2 a 6</td><td class="n">1</td><td class="n">1</td></tr>
+</table>
+<div class="caption">Tabella 3. Ritardo mediano (90&deg; percentile) in report, con ARL obiettivo 2000. Mancato significa nessun allarme entro la fine del file.</div>
+
+<p>Tre osservazioni.</p>
+<ol>
+<li><b>Sugli attacchi deboli l'accumulo serve.</b> A &minus;40 dBm il CUSUM con &kappa; basso rileva tutti i file, con un ritardo da tre a sedici volte più corto di Shewhart, che invece perde il 44% degli attacchi a rumore gaussiano. Sugli attacchi da &minus;10 dBm in su la differenza sparisce: basta un report.</li>
+<li><b>La calibrazione regge solo nella distribuzione su cui è fatta.</b> Sui file <i>floor</i> di test l'ARL misurato supera l'obiettivo in tutti i casi. Sui file <i>background</i>, che sono benigni anche loro, i falsi allarmi arrivano da circa 3 a 9 volte più spesso del previsto. Prima di parlare di ARL garantito bisogna calibrare su tutti i benigni che si incontreranno in esercizio.</li>
+<li><b>Inizio dell'attacco.</b> Il rapporto tra il punteggio mediano delle prime 32 righe e quello del resto del file è vicino a 1 per tutti gli attacchi da &minus;10 dBm in su (mediane tra 1,01 e 1,10), compatibile con un jammer acceso dalla prima riga. A &minus;40 dBm i rapporti sono più dispersi (rumore gaussiano: mediana 1,34), quindi lì l'ipotesi è meno sicura e il ritardo misurato va letto come indicativo.</li>
+</ol>
+
+<h2>4. Modello 3: rilevamento spettrale compresso</h2>
+
+<h3>4.1 Formulazione</h3>
+<p>Lo spettro di una scansione è un vettore <b>x</b> di <i>N</i> bin. Il ricevitore osserva <i>m</i> &laquo; <i>N</i> misure lineari</p>
+<div class="eq">y = &Phi;x + &eta;, &nbsp;&nbsp; &Phi; &isin; R<sup>m&times;N</sup>, &nbsp;&nbsp; &eta; ~ N(0, &sigma;<sup>2</sup>I<sub>m</sub>)</div>
+<p>e si cerca il numero minimo <i>m</i>* di misure per cui P<sub>FA</sub> &le; &alpha; e P<sub>D</sub> &ge; 1 &minus; &beta;. Con &Phi; a righe ortonormali estratta a caso, i rilevatori implementati sono:</p>
+<ul>
+<li><b>filtro adattato compresso</b> (segnale <b>s</b> noto, quindi un oracolo): <i>t</i> = y<sup>T</sup>&Phi;s / ||&Phi;s||, con la formula di Davenport et al. (2010) P<sub>D</sub> &asymp; Q(Q<sup>&minus;1</sup>(&alpha;) &minus; &radic;(m/N)&middot;||s||/&sigma;);</li>
+<li><b>GLRT</b> per un interferente su un bin di posizione ignota, max<sub>k</sub> (y<sup>T</sup>&phi;<sub>k</sub>)<sup>2</sup>/||&phi;<sub>k</sub>||<sup>2</sup>, e la sua estensione a un blocco di <i>k</i> bin contigui;</li>
+<li><b>rilevatore di energia</b> ||y||<sup>2</sup>, con soglia esatta &sigma;<sup>2</sup>&chi;<sup>2</sup><sub>m; &alpha;</sub>.</li>
+</ul>
+<p>Si calcola solo il lato classico, <i>m</i><sub>C</sub>*. Come concordato con il relatore, lo scenario è quello della comunicazione classica: il rapporto <i>m</i><sub>C</sub>*/<i>m</i><sub>Q</sub>* della relazione, che richiederebbe un ricevitore quantistico compressivo, resta fuori dal perimetro di questo lavoro.</p>
+
+<h3>4.2 Verifica e simulazione</h3>
+<p>Il modulo è <code>qdetect/compressed.py</code>, con 8 test in <code>tests/test_compressed.py</code>. Il notebook <code>71_rilevamento_compresso.ipynb</code> simula <i>N</i> = 56 bin (HT20), &alpha; = 1%, P<sub>D</sub> obiettivo 95%, cinque matrici &Phi; fisse, 20.000 campioni sotto H<sub>0</sub> e 2000 sotto H<sub>1</sub>, con tre jammer: tono su un bin, banda stretta su 8 bin, banda piena su 56.</p>
+<table>
+<tr><th>Rilevatore</th><th class="n">SNR 4</th><th class="n">6</th><th class="n">8</th><th class="n">10</th><th class="n">14</th><th class="n">20</th></tr>
+<tr><td>Formula di Davenport (oracolo)</td><td class="n">56</td><td class="n">25</td><td class="n">14</td><td class="n">9</td><td class="n">5</td><td class="n">3</td></tr>
+<tr><td>Filtro adattato oracolo, simulato</td><td class="n">56</td><td class="n">28</td><td class="n">20</td><td class="n">12</td><td class="n">8</td><td class="n">6</td></tr>
+<tr><td>GLRT, tono singolo</td><td class="n">n.r.</td><td class="n">48</td><td class="n">28</td><td class="n">20</td><td class="n">12</td><td class="n">8</td></tr>
+<tr><td>GLRT, banda stretta 8 bin</td><td class="n">n.r.</td><td class="n">n.r.</td><td class="n">40</td><td class="n">24</td><td class="n">16</td><td class="n">8</td></tr>
+<tr><td>Energia (tutti i jammer) e GLRT a banda piena</td><td class="n">n.r.</td><td class="n">n.r.</td><td class="n">48</td><td class="n">28</td><td class="n">16</td><td class="n">8</td></tr>
+</table>
+<div class="caption">Tabella 4. <i>m</i>* su <i>N</i> = 56 in simulazione, con SNR = ||s||/&sigma;. n.r.: obiettivo non raggiunto nemmeno con <i>m</i> = 56. Falso allarme misurato: al massimo 1,2% per l'energia, 1,3% per il GLRT, 1,8% per l'oracolo (su 2000 campioni H<sub>0</sub> per cella).</div>
+<p>La formula chiusa è ottimistica: il filtro simulato ha sempre bisogno di qualche misura in più. Il GLRT guadagna sull'energia solo quando l'interferente è concentrato in pochi bin; a banda piena coincide con l'energia, come deve.</p>
+<figure><img src="img_sim_pd_vs_m.png"></figure>
+<div class="caption">Figura 1. P<sub>D</sub> in funzione di <i>m</i> a SNR 8, in simulazione (notebook 71).</div>
+
+<h3>4.3 Esecuzione su spettri reali QCA9880</h3>
+<p>Il notebook <code>72_compresso_spettri_reali.ipynb</code> legge i dump grezzi HT20 (sezione 2): 10 file benigni in camera, 10 in laboratorio, 10 in ufficio e 2250 file di jamming in camera, a 20, 40 e 60 cm e a 0, 5 e 10 dBm. Dei file di jamming tiene solo i report sul canale del jammer (al massimo 400 per file). I 64 bin sono rappresentati in dB oppure in mW e standardizzati sui benigni di training; si usano finestre di W = 1 o W = 8 report mediati. Le misure sono di due tipi: proiezione casuale ortonormale (cinque &Phi;) e selezione di <i>m</i> bin equispaziati, cioè un ricevitore che guarda solo alcune sottoportanti. La soglia è il quantile 99% dei benigni in camera, con validazione <i>leave-one-file-out</i> sui 10 file benigni; P<sub>D</sub> è mediata su 25 canali.</p>
+<table>
+<tr><th>Banda</th><th>W</th><th>Rappr.</th><th class="n">m = 1</th><th class="n">2</th><th class="n">4</th><th class="n">8</th><th class="n">64</th><th class="n"><i>m</i>*</th></tr>
+<tr><td>2,4 GHz</td><td>1</td><td>dB</td><td class="n">0,71</td><td class="n">0,80</td><td class="n">0,98</td><td class="n">0,99</td><td class="n">0,99</td><td class="n">4</td></tr>
+<tr><td>2,4 GHz</td><td>1</td><td>mW</td><td class="n">0,99</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1</td></tr>
+<tr><td>2,4 GHz</td><td>8</td><td>dB</td><td class="n">0,92</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">1,00</td><td class="n">2</td></tr>
+<tr><td>5 GHz</td><td>1</td><td>dB</td><td class="n">0,78</td><td class="n">0,80</td><td class="n">0,82</td><td class="n">0,82</td><td class="n">0,83</td><td class="n">n.r. in 8 casi su 9</td></tr>
+<tr><td>5 GHz</td><td>8</td><td>dB</td><td class="n">0,90</td><td class="n">0,90</td><td class="n">0,91</td><td class="n">0,91</td><td class="n">0,91</td><td class="n">n.r. in 5 casi su 9</td></tr>
+</table>
+<div class="caption">Tabella 5. Rilevatore di energia con proiezione casuale: P<sub>D</sub> media sulle nove combinazioni di distanza e potenza, e <i>m</i>* per combinazione (su 64 bin). GLRT e Mahalanobis danno valori molto vicini a 2,4 GHz. Le righe a 5 GHz sono superate dalla Tabella 7.</div>
+<p>Le osservazioni principali sono quattro.</p>
+<ol>
+<li><b>In camera il jammer è forte.</b> A 2,4 GHz bastano da 1 a 4 misure su 64. Siamo nella parte destra della Tabella 4, ad alto SNR, quindi su questi dati la compressione costa poco e non è il collo di bottiglia.</li>
+<li><b>A 5 GHz i casi mancati non dipendono dalla compressione.</b> Guardando per canale, la P<sub>D</sub> è vicina a 1 quasi ovunque e crolla solo in poche celle: per esempio 5280, 5300 e 5320 MHz a 60 cm e 0 dBm (P<sub>D</sub> tra 0,05 e 0,25), oppure 5745 e 5765 MHz a 20 cm e 5 dBm (P<sub>D</sub> nulla), mentre a 0 e 10 dBm sugli stessi canali è vicina a 1. Le sezioni 4.4 e 4.5 spiegano da dove vengono.</li>
+<li><b>Con la distanza di Mahalanobis, a 5 GHz, P<sub>D</sub> cala al crescere di <i>m</i></b> (da 0,60 a 0,42 nella cella peggiore). Più dimensioni rendono il rilevatore più sensibile alle differenze tra file benigni, che alzano la soglia stimata con <i>leave-one-file-out</i>; nella cella peggiore a questo si somma il problema descritto in 4.4.</li>
+<li><b>Fuori dalla camera il rilevatore non regge.</b> Sui benigni di laboratorio e ufficio, con la soglia della camera, il falso allarme mediano è tra 0,32 e 0,75 a 2,4 GHz e tra 0,06 e 0,39 a 5 GHz. Questo conferma quanto già visto nel notebook 62: senza calibrazione sull'ambiente di esercizio il numero di misure conta poco.</li>
+</ol>
+
+<h3>4.4 Diagnosi dei file a 5 GHz</h3>
+<p>Per capire dal dataset se nei file sospetti il jammer fosse spento o su un'altra frequenza, ho calcolato per ogni file di jamming la potenza totale mediana su ciascuno dei 25 canali e l'ho confrontata con due riferimenti: i benigni in camera e il fondo delle sessioni di jamming, cioè lo stesso canale nei file in cui il jammer trasmette altrove. Lo script è <code>notebooks/diagnosi_5ghz.py</code>.</p>
+<table>
+<tr><th>Canale del jammer</th><th class="n">20 cm<br>0 / 5 / 10 dBm</th><th class="n">40 cm<br>0 / 5 / 10 dBm</th><th class="n">60 cm<br>0 / 5 / 10 dBm</th></tr>
+<tr><td>5180 MHz</td><td class="n">25 / 31 / 38</td><td class="n">10,5 / 15,5 / 23</td><td class="n">4 / 8 / 14</td></tr>
+<tr><td>5280 MHz</td><td class="n">18 / 24 / 30</td><td class="n">5 / 10 / 17</td><td class="n">0,5 / 2 / 5</td></tr>
+<tr><td>5320 MHz</td><td class="n">19 / 24 / 31</td><td class="n">6 / 11 / 17</td><td class="n">1 / 3 / 6,5</td></tr>
+<tr><td>5745 MHz</td><td class="n">9 / 14,5 / 23</td><td class="n">3 / 8 / 16</td><td class="n">0 / 2 / 7</td></tr>
+<tr><td>5845 MHz</td><td class="n">11 / 17 / 25</td><td class="n">2 / 6 / 14</td><td class="n">0 / 0 / 5</td></tr>
+</table>
+<div class="caption">Tabella 6. Eccesso mediano di potenza (dB) sul canale del jammer rispetto al fondo delle sessioni di jamming. Gli altri canali a 5 GHz hanno valori intermedi tra le righe mostrate.</div>
+<p>Le conclusioni sono tre.</p>
+<ol>
+<li><b>Il jammer è acceso e sul canale giusto in tutti i file.</b> L'eccesso cresce di circa 6 dB per ogni 5 dBm di potenza e cala con la distanza, come ci si aspetta fisicamente. Nessuna cella si comporta come un jammer spento.</li>
+<li><b>Le celle a 60 cm e 0 dBm sono deboli davvero.</b> Lì il jammer sta tra 0 e 4 dB sopra il fondo, e tra 0,5 e 1 dB proprio sui canali da 5280 a 5320 MHz dove il rilevatore fallisce: è il regime di jamming debole, e i casi mancati sono un limite fisico, non un errore di acquisizione.</li>
+<li><b>Sui canali da 5745 a 5845 MHz i benigni sono diversi dalle sessioni di jamming.</b> Nei benigni in camera quei canali misurano tra &minus;71,5 e &minus;77 dBm, molto sopra i canali da 5180 a 5320 (circa &minus;92 dBm). In tutti i file di jamming, anche quelli con il jammer a 2,4 GHz, gli stessi canali risultano tra 10 e 13,5 dB più bassi. Quando il benigno è stato registrato, a 5,8 GHz c'era quindi qualcosa che nelle sessioni di jamming mancava. Di conseguenza un jammer debole riporta la potenza vicino al livello dei benigni e non viene visto, mentre un jammer ancora più debole lascia la potenza sotto quel livello e viene &laquo;rilevato&raquo; per il motivo sbagliato. Questo spiega la non monotonia nella potenza e significa che a 5,8 GHz il rilevatore riconosce in parte la sessione e non il jammer, come succedeva con la finestra del passive scan.</li>
+</ol>
+<p>Una nota sul dataset: il campo RSSI vale a volte 254 o 255, anche nei CSV originali, quindi probabilmente sono &minus;2 e &minus;1 scritti come byte senza segno. Riguarda circa l'1% dei report delle sessioni a 5 GHz, quasi tutti sul canale 2412 MHz, e solo 605 report tra quelli usati dal notebook 72: l'effetto sui risultati è trascurabile.</p>
+
+<h3>4.5 Nuovo calcolo a 5 GHz con negativi della stessa campagna</h3>
+<p>Il notebook <code>73_compresso_5ghz_sessione.ipynb</code> ripete il notebook 72 sui 14 canali a 5 GHz cambiando solo i negativi. Per ogni canale, invece dei 10 benigni in camera, usa i report di quel canale presi dalle 990 sessioni con il jammer a 2,4 GHz: stessa campagna, stesso fondo, nessun jammer a 5 GHz. La soglia è il quantile 99% dei negativi, con validazione su 5 gruppi di file; positivi, misure e rilevatori sono identici al notebook 72, quindi il confronto è cella per cella.</p>
+<table>
+<tr><th>Sottobanda</th><th>Distanza</th><th class="n">0 dBm<br>72 / 73</th><th class="n">5 dBm<br>72 / 73</th><th class="n">10 dBm<br>72 / 73</th></tr>
+<tr><td>5,2 GHz</td><td>20 cm</td><td class="n">1,00 / 1,00</td><td class="n">0,99 / 0,99</td><td class="n">1,00 / 1,00</td></tr>
+<tr><td>5,2 GHz</td><td>40 cm</td><td class="n">1,00 / 0,99</td><td class="n">0,99 / 0,99</td><td class="n">0,99 / 0,99</td></tr>
+<tr><td>5,2 GHz</td><td>60 cm</td><td class="n">0,63 / 0,40</td><td class="n">0,80 / 0,74</td><td class="n">0,99 / 0,98</td></tr>
+<tr><td>5,8 GHz</td><td>20 cm</td><td class="n">0,46 / 0,98</td><td class="n">0,60 / 0,99</td><td class="n">1,00 / 0,98</td></tr>
+<tr><td>5,8 GHz</td><td>40 cm</td><td class="n">1,00 / 0,58</td><td class="n">0,99 / 0,99</td><td class="n">0,85 / 0,98</td></tr>
+<tr><td>5,8 GHz</td><td>60 cm</td><td class="n">1,00 / 0,02</td><td class="n">1,00 / 0,18</td><td class="n">1,00 / 0,95</td></tr>
+</table>
+<div class="caption">Tabella 7. P<sub>D</sub> con falso allarme 1%: notebook 72 (negativi = benigni in camera) contro notebook 73 (negativi = sessioni con jammer a 2,4 GHz). Rilevatore di energia, proiezione casuale, <i>m</i> = 8, W = 8, rappresentazione in dB.</div>
+<figure><img src="img_sessione_pd_vs_m.png"></figure>
+<div class="caption">Figura 2. P<sub>D</sub> in funzione di <i>m</i> con i negativi della stessa campagna (notebook 73), per le nove combinazioni di distanza e potenza.</div>
+<p>Le osservazioni sono quattro.</p>
+<ol>
+<li><b>A 5,2 GHz i due calcoli coincidono.</b> In quella sottobanda benigni e sessioni di jamming hanno lo stesso fondo (sezione 4.4) e i risultati cambiano solo nella cella più debole. Questo conferma che il cambio di negativi non introduce distorsioni.</li>
+<li><b>A 5,8 GHz ora i numeri hanno senso fisico.</b> P<sub>D</sub> cresce con la potenza e cala con la distanza, in tutti i canali. Le P<sub>D</sub> pari a 1 del notebook 72 a 60 cm erano rilevamenti per il motivo sbagliato: il rilevatore distingueva la campagna di misura, non il jammer. I valori corretti sono 0,02, 0,18 e 0,95.</li>
+<li><b>Il limite è il segnale, non il numero di misure.</b> Le curve della Figura 2 sono piatte da <i>m</i> = 2 o 4 in poi: dove l'obiettivo del 95% si raggiunge bastano da 1 a 4 misure su 64 (1 o 2 con W = 8), dove non si raggiunge non serve aggiungerne. Restano fuori le celle con il jammer debole: 60 cm a 0 e 5 dBm in entrambe le sottobande e 40 cm a 0 dBm a 5,8 GHz, dove il jammer supera il fondo di pochi dB.</li>
+<li><b>Sui benigni veri, a 5,8 GHz, questa soglia scatta sempre.</b> Con la soglia calibrata sulle sessioni di jamming, a 5,8 GHz il falso allarme sui benigni in camera è del 100% con energia e GLRT e dell'82% con Mahalanobis (W = 1, dB), mentre a 5,2 GHz resta tra 0 e 3,5%. È la conferma, vista dall'altro lato, che a 5,8 GHz i benigni sono stati registrati in condizioni diverse. Un rilevatore utilizzabile in pratica su quella sottobanda richiederebbe benigni acquisiti nelle stesse condizioni delle sessioni di jamming.</li>
+</ol>
+<p>Va detto che i negativi del notebook 73 non sono benigni: sono sessioni con un jammer acceso su un'altra banda. Il rilevatore risponde quindi alla domanda &laquo;c'è un jammer su questo canale?&raquo;, che è quella del modello 3, e non a &laquo;lo spettro è benigno?&raquo;.</p>
+
+<h2>5. Versione quantistica dei modelli 3 e 4</h2>
+<p>Su richiesta ho aggiunto ai due modelli classici una versione quantistica, da leggere come confronto e non come sostituto. Le parti sono due: un <b>ricevitore quantistico</b> che sostituisce il rilevatore sui singoli bin (5.1, 5.2, 5.3) e un <b>classificatore a kernel quantistico</b> che lavora sulle misure compresse reali (5.4). La relazione Q-SPECTRA non definisce <i>m</i><sub>Q</sub>*: la definizione che segue è mia.</p>
+
+<h3>5.1 Formulazione</h3>
+<p>Ogni bin è un modo del campo. Sotto H<sub>0</sub> il modo è in uno stato termico con <i>n</i> fotoni medi. Sotto H<sub>1</sub> considero tre attacchi: un tono a fase nota (stato termico spostato di ampiezza <i>a</i>, con segnale <i>S</i> = |<i>a</i>|<sup>2</sup>), un tono a fase casuale, e un jammer a rumore (stato termico con <i>n</i> + <i>s</i> fotoni). Il ricevitore quantistico è il test di Neyman-Pearson quantistico (Helstrom): il proiettore sulla parte positiva di &rho;<sub>1</sub> &minus; &lambda;&rho;<sub>0</sub>, con &lambda; scelto per avere falso allarme 1%. Lo confronto con i ricevitori classici: omodina, eterodina e rivelatore di energia. Per il tono a fase casuale e per il rumore gli stati sono diagonali nella base dei fotoni, quindi l'ottimo quantistico è il conteggio di fotoni.</p>
+<p>Il legame con il modello 3 è diretto. Una proiezione &Phi; con righe ortonormali è un interferometro passivo, e lo stato termico non cambia sotto un interferometro. Le <i>m</i> uscite equivalgono quindi a un solo modo che raccoglie una frazione <i>m</i>/<i>N</i> del segnale. Ne segue</p>
+<p style="text-align:center"><i>m</i>* = &lceil;<i>N</i> &middot; <i>S</i>*/<i>S</i><sub>bin</sub>&rceil; &nbsp;&nbsp; e quindi &nbsp;&nbsp; <i>m</i><sub>C</sub>*/<i>m</i><sub>Q</sub>* = <i>S</i><sub>C</sub>*/<i>S</i><sub>Q</sub>*,</p>
+<p>dove <i>S</i>* è il segnale minimo per avere P<sub>D</sub> 95% con falso allarme 1%. Per il modello 4 il ritardo del CUSUM a ARL fissato vale circa log(ARL)/<i>D</i>, con <i>D</i> la divergenza tra le due ipotesi. Per il tono a fase nota l'entropia relativa quantistica è <i>S</i> ln(1 + 1/<i>n</i>), contro 2<i>S</i>/(2<i>n</i> + 1) per l'omodina e <i>S</i>/(<i>n</i> + 1) per l'eterodina. Il rapporto tra quantistico ed eterodina tende a 1 + 1/(2<i>n</i>), quello con l'omodina a 1 + O(1/<i>n</i><sup>2</sup>). Il limite ultimo del ritardo quantistico è governato dall'entropia relativa quantistica (Fanizza, Hirche e Calsamiglia, 2023).</p>
+
+<h3>5.2 Risultati esatti e simulazione</h3>
+<table>
+<tr><th><i>n</i></th><th>Quantistico</th><th>Omodina</th><th>Eterodina</th><th>Rumore W = 1: conteggio</th><th>Rumore W = 1: energia</th></tr>
+<tr><td>0</td><td>2,28</td><td>3,94</td><td>7,89</td><td>18,8</td><td>88,8</td></tr>
+<tr><td>0,5</td><td>7,23</td><td>7,89</td><td>11,83</td><td>82,5</td><td>133,2</td></tr>
+<tr><td>1</td><td>11,40</td><td>11,83</td><td>15,77</td><td>129,5</td><td>177,6</td></tr>
+<tr><td>5</td><td>43,27</td><td>43,37</td><td>47,31</td><td>487,3</td><td>532,7</td></tr>
+<tr><td>10</td><td>82,77</td><td>82,80</td><td>86,74</td><td>931,7</td><td>976,6</td></tr>
+</table>
+<div class="caption">Tabella 8. Segnale minimo <i>S</i>* (in fotoni per bin) per P<sub>D</sub> 95% con falso allarme 1%. Le prime tre colonne sono il tono a fase nota, le ultime due il jammer a rumore su un solo report. Per <i>m</i>* conta il rapporto tra le colonne (sezione 5.1).</div>
+<p>A <i>n</i> = 0 il ricevitore quantistico richiede 1,73 volte meno segnale dell'omodina, e quindi 1,73 volte meno misure; a <i>n</i> = 1 il vantaggio scende al 4% e a <i>n</i> = 10 è praticamente nullo. Lo stesso accade nel CUSUM simulato con jammer a rumore (ARL 1000, segnale <i>s</i> = <i>n</i> + 1): il ritardo medio con il conteggio di fotoni è 5,1 report contro 14,5 con l'energia a <i>n</i> = 0,1, 10,5 contro 15,5 a <i>n</i> = 1, e 14,9 contro 14,6 a <i>n</i> = 10, cioè uguali entro l'errore. La Figura 3 mostra il guadagno in funzione di <i>n</i>.</p>
+<figure><img src="img_vantaggio_vs_n.png"></figure>
+<div class="caption">Figura 3. Guadagno del ricevitore quantistico nel ritardo del CUSUM (rapporto tra le divergenze meno 1) in funzione dei fotoni termici per modo. La fascia grigia indica l'ordine di grandezza dei dati QCA9880.</div>
+
+<h3>5.3 Parametri dal QCA9880</h3>
+<p>Il fondo per bin è circa la potenza totale meno 10 log<sub>10</sub>(64), cioè circa &minus;115 dBm sul canale migliore. Diviso per <i>h f</i> &Delta;<i>f</i> dà il numero di fotoni per modo: da 6,1 &middot; 10<sup>3</sup> a 3,9 &middot; 10<sup>4</sup> a 2,4 GHz, da 7,3 &middot; 10<sup>3</sup> a 3,2 &middot; 10<sup>4</sup> a 5,2 GHz e fino a 9,3 &middot; 10<sup>5</sup> a 5,8 GHz. Il solo rumore termico a 290 K vale circa 2500 fotoni a 2,4 GHz e circa 1100 a 5 GHz, quindi il fondo misurato è dominato dal rumore del ricevitore. Con questi valori il guadagno sul tono rispetto all'eterodina è tra 10<sup>&minus;4</sup> e 5 &middot; 10<sup>&minus;7</sup>, quello rispetto all'omodina tra 10<sup>&minus;9</sup> e 10<sup>&minus;13</sup>.</p>
+<p>Ho poi calcolato <i>m</i>* esatto per il jammer a rumore sui canali con il fondo più basso (2462 MHz con <i>n</i> = 6115 e 5180 MHz con <i>n</i> = 7301), con eccesso del jammer tra 3 e 30 dB. <b>In tutte le celle <i>m</i><sub>C</sub>* e <i>m</i><sub>Q</sub>* coincidono</b>: per esempio 22 misure su 64 a 10 dB con W = 8, 2 a 20 dB, 1 a 30 dB. Il rapporto <i>S</i><sub>C</sub>*/<i>S</i><sub>Q</sub>* è 1,00008, troppo piccolo per cambiare un numero intero di misure.</p>
+<table>
+<tr><th>Temperatura</th><th><i>n</i> a 5,8 GHz</th><th><i>m</i><sub>C</sub>*/<i>m</i><sub>Q</sub>* contro eterodina</th><th>contro omodina</th></tr>
+<tr><td>290 K</td><td>1041</td><td>1,0005</td><td>1,00</td></tr>
+<tr><td>77 K</td><td>276</td><td>1,002</td><td>1,00</td></tr>
+<tr><td>4 K</td><td>13,9</td><td>1,04</td><td>1,00</td></tr>
+<tr><td>0,3 K</td><td>0,65</td><td>1,56</td><td>1,07</td></tr>
+<tr><td>50 mK</td><td>0,004</td><td>3,42</td><td>1,71</td></tr>
+</table>
+<div class="caption">Tabella 9. Rumore termico del solo ricevitore a diverse temperature e rapporto tra le misure necessarie, tono a fase nota.</div>
+<p>Il vantaggio diventa visibile solo sotto 1 K, cioè con un ricevitore criogenico, e anche in quel caso il rumore del ricevitore reale dovrebbe scendere al livello termico. Con l'hardware della campagna il ricevitore quantistico non cambia né <i>m</i>* né il ritardo.</p>
+
+<h3>5.4 Kernel quantistico sulle misure compresse reali</h3>
+<p>La seconda parte usa le stesse misure <i>y</i> = &Phi;<i>x</i> dei notebook 72 e 73, con <i>m</i> &isin; {2, 4, 8} misure, ciascuna codificata su un qubit. Confronto quattro rilevatori, tutti addestrati sui soli negativi: One-Class SVM con kernel quantistico di fedeltà (rotazioni RY, anello di CNOT, ricaricamento dei dati), lo stesso kernel senza CNOT come controllo separabile, One-Class SVM con kernel RBF e il rilevatore di energia. I negativi sono gli stessi del notebook 72 a 2,4 GHz e del 73 a 5 GHz; validazione in 5 gruppi di file, al massimo 600 finestre di addestramento, W = 8, dB. Le misure standardizzate diventano angoli con &theta; = 2 arctan(<i>y</i>)/1,7, così la rotazione totale resta entro &plusmn;&pi; e i jammer forti non tornano vicino al fondo. I pareggi alla soglia sono trattati con il test randomizzato, così il falso allarme è esattamente 1% per tutti i rilevatori. Il kernel è simulato esattamente, non eseguito su hardware.</p>
+<table>
+<tr><th>Banda</th><th>Kernel quantistico</th><th>Kernel separabile</th><th>RBF</th><th>Energia</th></tr>
+<tr><td>2,4 GHz</td><td>0,93 (1,000)</td><td>0,93 (1,000)</td><td>1,00 (1,000)</td><td>1,00 (1,000)</td></tr>
+<tr><td>5,2 GHz</td><td>0,88 (0,954)</td><td>0,83 (0,956)</td><td>0,89 (0,961)</td><td>0,90 (0,974)</td></tr>
+<tr><td>5,8 GHz</td><td>0,66 (0,880)</td><td>0,62 (0,878)</td><td>0,73 (0,881)</td><td>0,74 (0,874)</td></tr>
+</table>
+<div class="caption">Tabella 10. P<sub>D</sub> media sulle nove combinazioni di distanza e potenza con falso allarme 1% e, tra parentesi, AUC mediana sui canali. <i>m</i> = 8 qubit.</div>
+<figure><img src="img_kernel_pd_vs_m.png"></figure>
+<div class="caption">Figura 4. P<sub>D</sub> media in funzione del numero di misure (e di qubit) per i quattro rilevatori (notebook 75).</div>
+<p>Le osservazioni sono tre.</p>
+<ol>
+<li><b>Il kernel quantistico non supera i rilevatori classici.</b> Con <i>m</i> = 8, in nessuna delle 27 celle il kernel quantistico batte l'RBF di più di 0,02 in P<sub>D</sub>; l'RBF è migliore di più di 0,02 in 16 celle. Con <i>m</i> = 4 il conto è 0 contro 15.</li>
+<li><b>La differenza è nella coda, non nell'ordinamento.</b> Le AUC sono quasi uguali, ma con falso allarme 1% il kernel quantistico perde fino a 7 punti di P<sub>D</sub> (2,4 e 5,8 GHz). Il rilevatore di energia, il più semplice, resta il migliore o alla pari ovunque, in accordo con le sezioni 4.3 e 4.5.</li>
+<li><b>L'entanglement aiuta solo rispetto alla versione separabile.</b> Con 2 qubit il kernel separabile non rileva nulla (P<sub>D</sub> circa 0, AUC tra 0,47 e 0,72), mentre quello con CNOT arriva vicino all'RBF; con 8 qubit la distanza si riduce a pochi punti. È un effetto della struttura del kernel, non un vantaggio quantistico rispetto al classico.</li>
+</ol>
+<p>A 2,4 GHz il kernel quantistico dà meno falsi allarmi sui benigni di laboratorio e ufficio (59% contro 71% dell'RBF con <i>m</i> = 8), ma al prezzo di una P<sub>D</sub> più bassa: è uno spostamento lungo la stessa curva, non un miglioramento.</p>
+
+<h2>6. File prodotti</h2>
+<table>
+<tr><th>File</th><th>Contenuto</th></tr>
+<tr><td><code>qdetect/sequential.py</code>, <code>tests/test_sequential.py</code></td><td>CUSUM, Shiryaev-Roberts, allarmi con ripartenza, ARL con limite di Garwood, calibrazione, ritardi, Siegmund (10 test)</td></tr>
+<tr><td><code>qdetect/compressed.py</code>, <code>tests/test_compressed.py</code></td><td>Proiezioni ortonormali, filtro adattato, GLRT su bin e su blocchi, energia, ricerca di <i>m</i>* (8 test)</td></tr>
+<tr><td><code>qdetect/ath10k.py</code>, <code>tests/test_ath10k.py</code></td><td>Lettore dei dump spectral scan QCA9880 e potenza per bin (3 test, uno su un'intestazione reale)</td></tr>
+<tr><td><code>notebooks/70_rilevamento_sequenziale.ipynb</code></td><td>Modello 4 sull'active scan; risultati in <code>results/sequenziale/</code></td></tr>
+<tr><td><code>notebooks/71_rilevamento_compresso.ipynb</code></td><td>Modello 3 in simulazione; risultati in <code>results/compresso/</code></td></tr>
+<tr><td><code>notebooks/72_compresso_spettri_reali.ipynb</code></td><td>Modello 3 su spettri reali; risultati in <code>results/compresso_reale/</code></td></tr>
+<tr><td><code>notebooks/73_compresso_5ghz_sessione.ipynb</code></td><td>Modello 3 a 5 GHz con negativi della stessa campagna (sezione 4.5); risultati in <code>results/compresso_sessione/</code></td></tr>
+<tr><td><code>qdetect/qreceiver.py</code>, <code>tests/test_qreceiver.py</code></td><td>Stati termici e spostati, Neyman-Pearson quantistico e classico randomizzato, P<sub>D</sub> e divergenze per i ricevitori quantistico, omodina, eterodina, conteggio ed energia, <i>S</i>* e <i>m</i>*, fotoni per modo (12 test)</td></tr>
+<tr><td><code>notebooks/74_ricevitore_quantistico.ipynb</code></td><td>Ricevitore quantistico, <i>m</i><sub>Q</sub>*, CUSUM e dati QCA9880 (sezioni 5.1, 5.2, 5.3); risultati in <code>results/ricevitore_quantistico/</code></td></tr>
+<tr><td><code>notebooks/75_kernel_quantistico_reale.ipynb</code></td><td>Kernel quantistico sulle misure compresse reali (sezione 5.4); risultati in <code>results/kernel_quantistico/</code></td></tr>
+<tr><td><code>notebooks/diagnosi_5ghz.py</code></td><td>Diagnosi dei file a 5 GHz (sezione 4.4); risultati in <code>results/compresso_reale/full/diagnosi_*.csv</code></td></tr>
+</table>
+<p>L'intera suite del progetto passa (66 test, 2 saltati perché richiedono PennyLane). I notebook 70, 72, 73 e 75 e la diagnosi sono stati eseguiti sul server del laboratorio con al massimo 16 processi; il 71 e il 74 in locale.</p>
+
+<h2>7. Decisioni prese con il relatore</h2>
+<table>
+<tr><th>Domanda</th><th>Risposta</th><th>Conseguenza</th></tr>
+<tr><td>Versione ridotta del rilevamento sequenziale</td><td>Va bene</td><td>Il modello 4 resta con ARL e ritardo di Lorden in report, senza concatenare file</td></tr>
+<tr><td>Calibrazione dell'ARL</td><td>Casi separati</td><td><i>Floor</i> e <i>background</i> restano riportati separatamente, come nella Tabella 2</td></tr>
+<tr><td>File sospetti a 5 GHz</td><td>Capirlo dal dataset</td><td>Fatto nelle sezioni 4.4 e 4.5: il jammer è sempre acceso; il problema è il fondo diverso dei benigni a 5,8 GHz, e con negativi della stessa campagna i risultati tornano coerenti</td></tr>
+<tr><td>Ritardi in secondi con il TSF</td><td>Da decidere</td><td>Lasciato come possibile sviluppo; l'inizio dell'attacco resterebbe comunque ignoto</td></tr>
+<tr><td>Lato quantistico</td><td>Comunicazione classica</td><td>I modelli 3 e 4 restano analisi classiche. La versione quantistica della sezione 5 è un confronto aggiuntivo, con <i>m</i><sub>Q</sub>* definito lì; sui dati della campagna coincide con il classico</td></tr>
+</table>
+<p>Il punto aperto lasciato dalla diagnosi, cioè rifare il calcolo a 5,8 GHz con negativi della stessa campagna, è stato chiuso con il notebook 73 (sezione 4.5).</p>
+
+<h2>Riferimenti</h2>
+<p style="font-size:10pt">
+E. S. Page, Continuous inspection schemes, <i>Biometrika</i> 41, 1954.<br>
+G. Lorden, Procedures for reacting to a change in distribution, <i>Annals of Mathematical Statistics</i> 42, 1971.<br>
+D. Siegmund, <i>Sequential Analysis: Tests and Confidence Intervals</i>, Springer, 1985.<br>
+M. A. Davenport, P. T. Boufounos, M. B. Wakin, R. G. Baraniuk, Signal processing with compressive measurements, <i>IEEE Journal of Selected Topics in Signal Processing</i> 4(2), 2010.<br>
+D. L. Donoho, Compressed sensing, <i>IEEE Transactions on Information Theory</i> 52(4), 2006.<br>
+C. W. Helstrom, <i>Quantum Detection and Estimation Theory</i>, Academic Press, 1976.<br>
+M. Fanizza, C. Hirche, J. Calsamiglia, Ultimate limits for quickest quantum change-point detection, <i>Physical Review Letters</i> 131, 020602, 2023.<br>
+Q-SPECTRA, relazione v0.1 e manoscritto v1.0 (in preparazione).
+</p>
+
+</body>
+</html>

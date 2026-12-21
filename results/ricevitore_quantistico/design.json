@@ -1,0 +1,7 @@
+{
+  "alpha": 0.01,
+  "target": 0.95,
+  "N": 64,
+  "df_hz": 312500.0,
+  "note": "ricevitore quantistico definito in qdetect/qreceiver.py"
+}
